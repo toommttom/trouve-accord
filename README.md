@@ -39,13 +39,15 @@ L'appli suit l'ordre de création d'un morceau, en 10 étapes.
 ### 5. Batterie
 - 8 rythmes : juste charley (intro), dream pop léger, post-punk, motorik, toms tribaux, demi-temps lourd, mur de son (explosion), double tempo. Chaque rythme existe en 4/4, 3/4 et 6/8.
 - Crash au début de chaque tour de grille, **roulements** automatiques avant les changements de partie.
+- **Groove** : droit, swing léger ou shuffle (balancement ternaire). **Jeu humain** : petites imprécisions de placement et de frappe pour une batterie moins robotique. Réglables par partie, ils s'appliquent aussi à la basse et au rythme en croches.
 - Volume réglable.
 
 ### 6. Basse
 4 styles qui suivent les accords tout seuls : croches sur la fondamentale, notes longues, rock (glisse vers l'accord suivant), mélodique aiguë façon Peter Hook. Volume réglable.
 
 ### 7. Parties du morceau
-- Plusieurs parties (couplet, refrain, pont, explosion…), chacune avec **sa grille, sa mesure, sa batterie, sa basse, son son et sa version**.
+- Plusieurs parties (couplet, refrain, pont, explosion…), chacune avec **sa grille, sa mesure, son tempo, sa batterie, sa basse, son son et sa version**.
+- **Tempo par partie** : un pont plus lent, une explosion plus rapide… Boutons ÷2 et ×2 pour passer en demi-tempo ou en tempo doublé (astuce : en tempo doublé, double aussi la durée des accords pour garder le même rythme d'accords).
 - Pendant la lecture, cliquer sur une partie la met en attente : elle démarre à la fin du tour de grille.
 - Mode **« Enchaîner »** : les parties s'enchaînent toutes seules, chacune jouée le nombre de tours choisi. Tu as les deux mains sur la guitare.
 
@@ -54,7 +56,10 @@ Compose l'ordre complet (Couplet, Refrain, Couplet, Refrain, Pont, Explosion…)
 
 ### 9. Enregistrer le morceau
 - Sauvegarde de tout le morceau (tonalité, accordage, tempo, accords perso, parties, structure) dans une liste « Mes morceaux ».
-- Charger, renommer, supprimer, recommencer à vide.
+- Charger, renommer, **dupliquer** (pour essayer une variante sans toucher à l'original), supprimer, recommencer à vide.
+- **Export Guitar Pro (.gp5)** : tab éditable dans TuxGuitar avec 3 pistes (guitare avec tes doigtés exacts, basse, batterie), les noms d'accords, les parties, les changements de mesure et de tempo.
+- **Export MIDI (.mid)** : les mêmes 3 pistes, batterie sur le canal 10. Le son MIDI ne représente pas le vrai son de l'appli.
+- Tab `.txt` et feuille de morceau en PDF.
 - **Export / import** en fichier `.json` : pour faire une sauvegarde ou passer tes morceaux du PC au téléphone.
 
 ### 10. Improviser sur ta suite
@@ -63,7 +68,7 @@ Compose l'ordre complet (Couplet, Refrain, Couplet, Refrain, Pont, Explosion…)
 - Les notes communes à tous tes accords (idéales pour les notes tenues) et des conseils de jeu shoegaze.
 
 ### Lecture
-- Tempo de 50 à 160 BPM, décompte avant de démarrer (désactivable).
+- Tempo de 50 à 220 BPM, décompte avant de démarrer (désactivable).
 - Barre de lecture rangée en blocs (Lecture, Son, Groupe, Grille), **repliable** pour garder le manche visible pendant que ça tourne.
 - **Raccourcis clavier** (compatibles avec les pédales Bluetooth tourne-pages) : `Espace` lance ou arrête, `1` à `9` choisissent une partie, `←` `→` ou `Page préc.` / `Page suiv.` changent de partie.
 
