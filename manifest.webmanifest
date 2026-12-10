@@ -1,0 +1,17 @@
+{
+  "name": "Trouve-accords",
+  "short_name": "Accords",
+  "description": "Trouver des accords, faire tourner une grille avec batterie et basse, et improviser dessus.",
+  "lang": "fr",
+  "start_url": "./trouve-accords.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a0a0a",
+  "theme_color": "#0a0a0a",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
