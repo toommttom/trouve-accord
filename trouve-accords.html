@@ -138,7 +138,7 @@ code{font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--ink);back
 .more .menu button:hover{background:var(--pan2)}
 .ctl{gap:8px!important}
 .foldtab{position:absolute;right:max(4vw,16px);top:-34px;height:34px;padding:0 14px;border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;background:#0a0a0af2;font-size:13px;font-weight:600;color:var(--ink)}
-.bar.mini .grp:not(:first-child),.bar.mini .grp:first-child>:not(#play):not(.gl){display:none}
+.bar.mini .grp:not(:first-child),.bar.mini .grp:first-child>:not(#play):not(#liveT):not(.gl){display:none}
 .bar.mini .grp{border:0;padding:0;background:none}
 .bar.mini .gl{display:none}
 .pb{margin:10px 0 0}
@@ -156,6 +156,21 @@ h2.n::before{counter-increment:sec;content:counter(sec) " · ";color:var(--mute)
 .st.cont h2{font-size:18px}
 .st+.st:not(.cont){border-top:1px solid var(--line)}
 body{padding-top:env(safe-area-inset-top)}
+.live{position:fixed;inset:0;z-index:20;background:#0a0a0a;display:flex;flex-direction:column;gap:6px;padding:calc(8px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+.live[hidden]{display:none}
+body.lvon{overflow:hidden}
+.lvtop{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.lvch{display:flex;align-items:baseline;gap:10px;min-width:150px}
+.lvch b{font-size:32px;font-weight:600;letter-spacing:-.02em}
+.lvch span{color:var(--mute);font-size:15px}
+.lvpart{display:flex;flex-wrap:wrap;gap:6px;flex:1}
+.lvbtn{display:flex;gap:6px;margin-left:auto}
+.live .chip,.live .pt{min-height:40px}
+#lvFret{flex:1;min-height:0;width:100%;height:100%;display:block}
+#lvInfo{margin:0;color:var(--mute);font-size:14px;text-align:center}
+#lvInfo b{color:var(--ink)}
+.lvrot{display:none;margin:0;text-align:center;color:var(--mute);font-size:13px}
+@media (orientation:portrait) and (max-width:600px){.lvrot{display:block}.lvch b{font-size:26px}}
 .dur{flex:none;min-height:48px;padding:0 8px;margin-left:-3px;border-radius:10px;border:1px dashed var(--line);background:transparent;font-size:13px;font-weight:600;color:var(--mute)}
 .dur:hover{border-color:var(--ink);color:var(--ink)}
 .pre i{font-style:normal;font-size:13px;color:var(--ink);display:block;margin-top:4px}
@@ -336,6 +351,21 @@ body{padding-bottom:260px}
 </section>
 </main>
 
+<div id="live" class="live" hidden>
+  <div class="lvtop">
+    <div class="lvch"><b id="lvNow">–</b><span id="lvNext"></span></div>
+    <div class="lvpart" id="lvParts"></div>
+    <div class="lvbtn">
+      <button class="chip" id="lvPen" aria-pressed="true">Penta</button>
+      <button class="chip" id="lvFull" aria-pressed="false">Gamme</button>
+      <button class="chip" id="lvHide" title="Revenir à la page sans arrêter la musique">Page</button>
+      <button class="chip play" id="lvStop">■ Stop</button>
+    </div>
+  </div>
+  <svg id="lvFret" viewBox="0 0 980 230" role="img" aria-label="Manche avec les notes de la gamme"></svg>
+  <p id="lvInfo"></p>
+  <p class="lvrot">Tourne ton téléphone à l'horizontale pour un manche plus grand.</p>
+</div>
 <div class="bar"><button id="fold" class="foldtab" aria-pressed="false" title="Replier la barre pour voir le manche">▾ Replier</button><div class="in">
   <div id="parts" role="group" aria-label="Parties du morceau"></div>
   <div class="slots" id="slots" aria-label="Ta suite"></div>
@@ -345,6 +375,7 @@ body{padding-bottom:260px}
       <label class="tempo"><input type="range" id="tempo" min="50" max="160" value="80" aria-label="Tempo"><span id="bpm">80</span>&nbsp;BPM</label>
       <select class="sel" id="meter" aria-label="Mesure"></select>
       <button class="chip" id="count" aria-pressed="true">Décompte : oui</button>
+      <button class="chip" id="liveT" aria-pressed="true">Manche plein écran : oui</button>
     </div>
     <div class="grp"><span class="gl">Son</span>
       <select class="sel" id="son" aria-label="Son des accords"></select>
@@ -736,7 +767,7 @@ function tick(){
   }
   timer=setTimeout(tick,60);
 }
-function stop(){clearTimeout(timer);timer=null;playIdx=-1;nextPart=null;$('play').textContent='Écouter';render()}
+function stop(){clearTimeout(timer);timer=null;playIdx=-1;nextPart=null;$('play').textContent='Écouter';render();liveSync()}
 function play(){
   if(timer){stop();return}
   if(S.chain){const L=songIdx();if(L.length){if(L.includes(S.cur))songPos=L.indexOf(S.cur);else{loadPart(L[0]);songPos=0;render()}}}
@@ -746,6 +777,7 @@ function play(){
   phase=0;
   if(S.count){const mi=meterInfo();countIn(nextT,mi.bar,mi.cnt);nextT+=mi.bar}
   tick();
+  liveTmp=false;liveSync();
 }
 
 /* ===== accompagnateur : sons des accords + boîte à rythme ===== */
@@ -975,6 +1007,7 @@ function drumBar(t0,bar,first,fill,from,to,N){
 }
 function renderAcc(){
   syncPart();
+  if(typeof liveRender==='function')try{liveRender()}catch(e){}
   renderDurs();
   if(document.activeElement!==$('meter'))$('meter').value=S.meter;
   $('parts').innerHTML=S.parts.map((p,i)=>`<button class="pt${nextPart===i&&timer?' q':''}" data-part="${i}" aria-pressed="${i===S.cur}" title="Raccourci : ${i+1}">${esc(p.nom)}<small>×${p.reps||2}</small></button>`).join('')+
@@ -1155,6 +1188,41 @@ function applyFold(){const m=!!S.mini;document.querySelector('.bar').classList.t
 document.addEventListener('click',e=>{const b=e.target.closest('#fold');if(!b)return;S.mini=!S.mini;applyFold();save()});
 try{new ResizeObserver(()=>{document.body.style.paddingBottom=(document.querySelector('.bar').offsetHeight+24)+'px'}).observe(document.querySelector('.bar'))}catch(e){}
 applyFold();
+/* ===== vue manche plein écran pendant la lecture ===== */
+if(S.live===undefined)S.live=true;
+let liveTmp=false,wake=null;
+function liveSync(){
+  const on=!!(timer&&S.live&&!liveTmp);
+  $('live').hidden=!on;document.body.classList.toggle('lvon',on);
+  const lt=$('liveT');
+  lt.textContent=timer&&S.live&&liveTmp?'Afficher le manche':'Manche plein écran : '+(S.live?'oui':'non');lt.setAttribute('aria-pressed',S.live);
+  if(timer){if(!wake&&navigator.wakeLock)navigator.wakeLock.request('screen').then(w=>{wake=w;w.addEventListener('release',()=>{wake=null})}).catch(()=>{})}
+  else if(wake){wake.release().catch(()=>{});wake=null}
+  liveRender();
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&timer&&!wake&&navigator.wakeLock)navigator.wakeLock.request('screen').then(w=>{wake=w;w.addEventListener('release',()=>{wake=null})}).catch(()=>{})});
+function liveRender(){
+  if($('live').hidden)return;
+  $('lvFret').innerHTML=$('fret').innerHTML;
+  const n=S.prog.length,act=K.all.find(c=>c.id===activeId)||K.all.find(c=>c.id===S.prog[0]);
+  $('lvNow').textContent=act?voice(act,K.scale,S.plan).nm:'–';
+  const i=playIdx>=0?playIdx:0,nx=n>1?K.all.find(c=>c.id===S.prog[(i+1)%n]):null;
+  $('lvNext').textContent=nx?'puis '+voice(nx,K.scale,S.plan).nm:'';
+  $('lvParts').innerHTML=S.parts.length>1?S.parts.map((p,j)=>`<button class="pt${nextPart===j?' q':''}" data-part="${j}" aria-pressed="${j===S.cur}">${esc(p.nom)}</button>`).join(''):'';
+  $('lvPen').setAttribute('aria-pressed',!S.full);$('lvFull').setAttribute('aria-pressed',!!S.full);
+  const minor=K.mode.iv[2]===3,pen=(minor?[0,3,5,7,10]:[0,2,4,7,9]).map(v=>(K.tp+v)%12).filter(p=>K.scale.includes(p));
+  const nn=pc=>K.dia.find(c=>c.root===pc)?.rn||SH[pc];
+  $('lvInfo').innerHTML=`${frName(K.tn)} ${K.mode.nom} · ${S.full?'gamme : <b>'+K.scale.map(nn).join(' ')+'</b>':'penta : <b>'+pen.map(nn).join(' ')+'</b>'}`+(act?` · vise <b>${act.notes.join(' ')}</b>`:'');
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='lvStop'){if(timer)stop()}
+  else if(b.id==='lvHide'){liveTmp=true;liveSync()}
+  else if(b.id==='lvPen'){S.full=false;render()}
+  else if(b.id==='lvFull'){S.full=true;render()}
+  else if(b.id==='liveT'){if(timer&&S.live&&liveTmp)liveTmp=false;else{S.live=!S.live;liveTmp=false;save()}liveSync()}
+});
+liveSync();
 function dice(){
   const pool=K.dia.filter(c=>c.q!=='dim'),out=['d0'];
   while(out.length<4){
