@@ -429,6 +429,7 @@ body{padding-bottom:260px}
           <button id="dice">Idée au hasard</button>
           <button id="undo">Retirer le dernier accord</button>
           <button id="clear">Vider la grille</button>
+          <button id="clearAll">Tout vider (parties et structure)</button>
           <button id="copy">Copier</button>
         </div>
       </details>
@@ -1352,6 +1353,11 @@ document.addEventListener('input',e=>{const el=e.target;if(!el.dataset||!el.data
   document.querySelectorAll(`input[data-vol="${k}"]`).forEach(x=>{if(x!==el)x.value=el.value});save()});
 document.addEventListener('click',e=>{const b=e.target.closest('#lvVol');if(!b)return;const v=$('lvVols');v.hidden=!v.hidden;b.setAttribute('aria-pressed',!v.hidden)});
 syncVols();
+document.addEventListener('click',e=>{const b=e.target.closest('#clearAll');if(!b)return;
+  if(!confirm('Tout vider ?\n\nToutes les parties, leurs grilles et la structure seront effacées. Il restera une seule partie « Couplet » (×2), vide, sans batterie ni basse.\n\nTes morceaux enregistrés ne sont pas touchés.'))return;
+  if(timer)stop();syncPart();const cur=S.parts[S.cur]||{};
+  S.parts=[{nom:'Couplet',reps:2,id:'p'+Math.random().toString(36).slice(2,9),prog:[],durs:[],drum:'off',son:'base',bass:'off',plan:false,heavy:false,ryt:false,meter:'4/4'}];
+  S.cur=0;S.song=[];S.prog=[];S.durs=[];S.drum='off';S.son='base';S.bass='off';S.plan=false;S.heavy=false;S.ryt=false;S.meter='4/4';S.songName='';nextPart=null;songPos=0;render();renderSongs()});
 function dice(){
   const pool=K.dia.filter(c=>c.q!=='dim'),out=['d0'];
   while(out.length<4){
