@@ -576,7 +576,7 @@ function build(){
     const plays=c.fixed?[...new Set(c.fixed.map((x,k)=>x<0?null:(STR[k]+x)%12).filter(x=>x!==null))]:c.pcs;
     const out=plays.filter(p=>!scale.includes(p)).map(p=>c.pcs.includes(p)?c.notes[c.pcs.indexOf(p)]:(useFlat?FL:SH)[p]);
     return Object.assign(c,{id:'c:'+t,rom:'libre',deg:null,fn:'libre',sp:true,
-      why:out.length?`Hors gamme : ${out.join(' ')}. Ça va frotter ou colorer, à toi de juger.`:'Toutes ses notes sont dans la gamme.'})}).filter(Boolean);
+      why:verdict(plays,c.root,tp,scale,mode,out).html})}).filter(Boolean);
   return {tn,tp,mode,scale,dia,sp,cu,all:[...dia,...sp,...cu]};
 }
 
@@ -1356,7 +1356,7 @@ function cmRender(){
   if(pcs.length<2)h+='<p class="note" style="margin:6px 0 0">Une seule note différente pour l\'instant : ajoute-en une autre pour former un accord.</p>';
   else if(!res.length)h+=`<p style="margin:8px 0 0">Pas de nom d'accord classique pour ces notes (<b>${[...new Set(pcs)].map(p=>(useFlat?FL:SH)[p]).join(' ')}</b>). C'est peut-être un cluster : tu peux quand même l'ajouter, il gardera ton doigté.</p>
       <div class="cmc"><button data-cmadd="${(useFlat?FL:SH)[Math.min(...f.map((x,k)=>x<0?99:STR[k]+x))%12]}5">+ Ajouter (nommé ${(useFlat?FL:SH)[Math.min(...f.map((x,k)=>x<0?99:STR[k]+x))%12]}…)</button></div>`;
-  else h+=`<p style="margin:8px 0 0">C'est sûrement : <b>${res[0].slash}</b> <span style="color:var(--mute)">(${frName((useFlat?FL:SH)[res[0].r])} ${QNOM[res[0].q]}${res[0].slash!==res[0].nm?', avec '+frName((useFlat?FL:SH)[nameChord(f).bass])+' à la basse':''})</span>${inSc.length?` · hors gamme : <b>${inSc.join(' ')}</b>`:' · toutes les notes sont dans ta gamme'}</p>
+  else h+=`<p style="margin:8px 0 0">C'est sûrement : <b>${res[0].slash}</b> <span style="color:var(--mute)">(${frName((useFlat?FL:SH)[res[0].r])} ${QNOM[res[0].q]}${res[0].slash!==res[0].nm?', avec '+frName((useFlat?FL:SH)[nameChord(f).bass])+' à la basse':''})</span></p><p style="margin:4px 0 0">${verdict(pcs,res[0].r,K.tp,K.scale,K.mode,inSc).html}</p>
       <div class="cmc">${res.map((x,i)=>`<button class="${i?'':'best'}" data-cmadd="${x.slash}">+ Ajouter ${x.slash}<small>${QNOM[x.q]}</small></button>`).join('')}</div>
       ${res.length>1?'<p class="note" style="margin:6px 0 0">Les mêmes notes peuvent avoir plusieurs noms : choisis celui qui a du sens dans ton morceau (souvent celui dont la note grave est la fondamentale).</p>':''}`;
   $('cmOut').innerHTML=h;
@@ -1476,6 +1476,26 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-spdf]');if
   const old=document.title;document.title=x.nom;
   setTimeout(()=>{window.print();setTimeout(()=>{document.title=old},500)},50);
 });
+/* ===== verdict : l'accord est-il dans la gamme ? sinon, d'où il vient ===== */
+function verdict(pcs,root,tp,scale,mode,outNames){
+  const out=pcs.filter(p=>!scale.includes(p)),n=out.length;
+  const tnm=t=>frName((TON.find(x=>x[1]===t)||['C'])[0]);
+  if(!n)return {lvl:0,html:'<b style="color:var(--repos)">✓ Dans la gamme</b> : toutes ses notes collent.'};
+  const cands=[];
+  for(let t=0;t<12;t++)for(const m of MODES){const sc=m.iv.map(v=>(t+v)%12);if(!pcs.every(p=>sc.includes(p)))continue;
+    const common=sc.filter(p=>scale.includes(p)).length;
+    cands.push({t,m,sc:(t===tp?0:6)+(t===root?0:2)+(7-common)*1.5+(m.id==='harm'?1:0)})}
+  cands.sort((a,b)=>a.sc-b.sc);
+  const top=cands.slice(0,3).map(c=>`<b>${tnm(c.t)} ${c.m.nom}</b>`);
+  const borrow=cands.find(c=>c.t===tp);
+  const notes=(outNames&&outNames.length?outNames:out.map(p=>(useFlat?FL:SH)[p])).join(' ');
+  let h=n===1?`<b style="color:var(--tension)">≈ Un peu à côté</b> : 1 note hors gamme (${notes}). Ça colore, ça peut frotter.`
+             :`<b style="color:var(--depart)">✗ Hors gamme</b> : ${n} notes hors gamme (${notes}).`;
+  if(borrow)h+=` C'est un emprunt au <b>${tnm(tp)} ${borrow.m.nom}</b> : même maison, autre couleur.`;
+  if(top.length)h+=` On le trouve en ${top.join(', ')}.`;
+  else h+=` Aucune gamme classique ne contient toutes ses notes : c'est un accord « chromatique », à utiliser comme couleur.`;
+  return {lvl:n===1?1:2,html:h};
+}
 function dice(){
   const pool=K.dia.filter(c=>c.q!=='dim'),out=['d0'];
   while(out.length<4){
