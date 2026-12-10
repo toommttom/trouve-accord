@@ -1198,7 +1198,7 @@ function renderSongs(){
   $('songList').innerHTML=a.length?a.map((x,i)=>{const d=x.data||{},m=(MODES.find(mm=>mm.id===d.m)||{}).nom||'';
     return `<div class="prow${x.nom===S.songName?' on':''}"><b style="font-family:Inter,system-ui,sans-serif;font-size:18px">${esc(x.nom)}</b>
       <span class="pinf">${tn(d.t)} ${m} · ${d.tempo||80} BPM · ${(d.parts||[]).length} partie${(d.parts||[]).length>1?'s':''} · ${new Date(x.date).toLocaleDateString('fr-FR')}</span>
-      <button data-sload="${i}">Charger</button><button data-sren="${i}">Renommer</button><button data-sdelsong="${i}">Supprimer</button></div>`}).join('')
+      <button data-sload="${i}">Charger</button><button data-stab="${i}" title="Télécharger la tab de ce morceau en .txt">Exporter la tab</button><button data-sren="${i}">Renommer</button><button data-sdelsong="${i}">Supprimer</button></div>`}).join('')
     :'<span class="empty">Aucun morceau enregistré pour l\'instant.</span>';
   $('songName').placeholder=S.songName?'ex. '+S.songName:'Nom du morceau';
   $('saveBar').textContent=S.songName?'Enregistrer « '+S.songName+' »':'Enregistrer le morceau';
@@ -1210,7 +1210,7 @@ document.addEventListener('click',e=>{
   else if(b.id==='saveBar'){saveSong(S.songName||'',false)}
   else if(b.id==='saveNew'){saveSong($('songName').value,true);$('songName').value=''}
   else if(b.id==='newSong'){if(!confirm('Commencer un nouveau morceau vide ? (Pense à enregistrer celui-ci avant.)'))return;
-    if(timer)stop();S.parts=[{nom:'Couplet',reps:2,id:'p'+Math.random().toString(36).slice(2,9),prog:[]}];S.cur=0;S.song=[];S.prog=[];S.durs=[];S.songName='';nextPart=null;render();renderSongs()}
+    if(timer)stop();S.parts=[{nom:'Couplet',reps:2,id:'p'+Math.random().toString(36).slice(2,9),prog:[],durs:[],drum:'off',son:'base',bass:'off',plan:false,heavy:false,ryt:false,meter:'4/4'}];S.cur=0;S.song=[];S.prog=[];S.durs=[];S.songName='';S.drum='off';S.son='base';S.bass='off';S.plan=false;S.heavy=false;S.ryt=false;S.meter='4/4';nextPart=null;render();renderSongs()}
   else if(d.sload!==undefined){const x=getSongs()[+d.sload];if(!x)return;applySnap(x.data||{});S.songName=x.nom;save();renderSongs();flash('Morceau « '+x.nom+' » chargé');window.scrollTo({top:0,behavior:'smooth'})}
   else if(d.sren!==undefined){const a=getSongs(),x=a[+d.sren];if(!x)return;const n=prompt('Nouveau nom :',x.nom);if(!n||!n.trim())return;
     if(S.songName===x.nom)S.songName=n.trim();x.nom=n.trim();putSongs(a);save();renderSongs()}
@@ -1358,6 +1358,65 @@ document.addEventListener('click',e=>{const b=e.target.closest('#clearAll');if(!
   if(timer)stop();syncPart();const cur=S.parts[S.cur]||{};
   S.parts=[{nom:'Couplet',reps:2,id:'p'+Math.random().toString(36).slice(2,9),prog:[],durs:[],drum:'off',son:'base',bass:'off',plan:false,heavy:false,ryt:false,meter:'4/4'}];
   S.cur=0;S.song=[];S.prog=[];S.durs=[];S.drum='off';S.son='base';S.bass='off';S.plan=false;S.heavy=false;S.ryt=false;S.meter='4/4';S.songName='';nextPart=null;songPos=0;render();renderSongs()});
+/* ===== export de la tab du morceau ===== */
+function tabText(){
+  syncPart();
+  const tun=TUN[S.tun]||TUN[0],keep={plan:S.plan,heavy:S.heavy},chords=[],idx={},parts=[];
+  const DL=d=>d===.5?'½':String(d);
+  S.parts.forEach(p=>{
+    S.plan=!!p.plan;S.heavy=!!p.heavy;
+    const items=(p.prog||[]).map((id,i)=>{const c=K.all.find(x=>x.id===id);if(!c)return null;const v=voice(c,K.scale,S.plan);
+      const k=v.nm+'|'+v.tab;if(!(k in idx)){idx[k]=chords.length;chords.push({nm:v.nm,f:v.f,tab:v.tab})}
+      const d=DUR.includes((p.durs||[])[i])?p.durs[i]:1;return v.nm+' ('+DL(d)+')'}).filter(Boolean);
+    parts.push({nom:p.nom,reps:p.reps||2,items,meter:p.meter||'4/4',id:p.id});
+  });
+  S.plan=keep.plan;S.heavy=keep.heavy;
+  // noms en double (même nom, doigtés différents) : on numérote
+  const cnt={};chords.forEach(c=>cnt[c.nm]=(cnt[c.nm]||0)+1);const seen={};
+  chords.forEach(c=>{if(cnt[c.nm]>1){seen[c.nm]=(seen[c.nm]||0)+1;c.lab=c.nm+' ('+c.tab+')'}else c.lab=c.nm});
+  const L=[];
+  const title=S.songName||'Morceau sans titre';
+  L.push(title);L.push('='.repeat(title.length));
+  L.push(`${frName(K.tn)} ${K.mode.nom} · accordage ${tun.n} · ${S.tempo} BPM`);
+  L.push('');L.push('ACCORDS');L.push('');
+  const per=8;
+  for(let a=0;a<chords.length;a+=per){
+    const grp=chords.slice(a,a+per),w=grp.map(c=>Math.max(c.nm.length,...c.f.map(x=>String(x<0?'x':x).length))+3);
+    const lw=Math.max(...tun.l.map(x=>x.length));
+    L.push(' '.repeat(lw+2)+grp.map((c,i)=>(' '+c.nm).padEnd(w[i])).join(''));
+    for(let st=5;st>=0;st--){
+      L.push(tun.l[st].padEnd(lw)+' |'+grp.map((c,i)=>('-'+(c.f[st]<0?'x':c.f[st])).padEnd(w[i],'-')).join('')+'|');
+    }
+    L.push('');
+  }
+  if(!chords.length)L.push('(aucun accord)','');
+  L.push('Doigtés (de la corde grave à l\'aiguë) : '+chords.map(c=>c.nm+' '+c.tab).join(' · '));
+  L.push('');L.push('PARTIES');L.push('');
+  parts.forEach(p=>L.push(`${p.nom}${p.meter!=='4/4'?' ['+p.meter+']':''} : ${p.items.join(' ')||'(vide)'}`));
+  L.push('');L.push('Entre parenthèses : nombre de mesures par accord.');
+  const order=(S.song&&S.song.length?S.song:S.parts.map(p=>p.id)).map(id=>parts.find(p=>p.id===id)).filter(Boolean);
+  if(order.length>1||S.song.length){L.push('');L.push('STRUCTURE');L.push('');L.push(order.map(p=>p.nom+' ×'+p.reps).join(' → '));L.push('(×N : nombre de tours de grille)')}
+  return L.join('\n')+'\n';
+}
+function tabForSong(x){
+  const backup=JSON.parse(JSON.stringify(S));let txt='';
+  try{
+    const d=x.data||{};SNAP.forEach(k=>{if(d[k]!==undefined&&d[k]!==null)S[k]=JSON.parse(JSON.stringify(d[k]))});
+    if(!Array.isArray(S.parts)||!S.parts.length)S.parts=[{nom:'Couplet',reps:2,prog:[]}];
+    if(!Array.isArray(S.song))S.song=[];
+    S.cur=Math.max(0,Math.min(S.cur||0,S.parts.length-1));
+    const p=S.parts[S.cur];PK.forEach(k=>{if(PB.includes(k))S[k]=!!p[k];else if(p[k]!==undefined)S[k]=Array.isArray(p[k])?p[k].slice():p[k]});
+    if(!Array.isArray(S.prog))S.prog=[];if(!Array.isArray(S.durs))S.durs=[];
+    S.songName=x.nom;K=build();txt=tabText();
+  }finally{Object.keys(S).forEach(k=>delete S[k]);Object.assign(S,backup);K=build()}
+  return txt;
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-stab]');if(!b)return;
+  const x=getSongs()[+b.dataset.stab];if(!x)return;const txt=tabForSong(x);
+  const nm=x.nom.replace(/[\\/:*?"<>|]+/g,'').trim()||'morceau';
+  const blob=new Blob([txt],{type:'text/plain;charset=utf-8'}),u=URL.createObjectURL(blob),l=document.createElement('a');
+  l.href=u;l.download=nm+' - tab.txt';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);
+});
 function dice(){
   const pool=K.dia.filter(c=>c.q!=='dim'),out=['d0'];
   while(out.length<4){
