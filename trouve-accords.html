@@ -179,6 +179,12 @@ body.lvon{overflow:hidden}
 .cmc button.best{border-color:var(--ink)}
 .cmc button small{color:var(--mute);margin-left:6px;font-weight:400}
 .cmtab{font:500 18px "JetBrains Mono",monospace;letter-spacing:.06em}
+.vl{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
+.vl input{width:90px;height:38px;accent-color:#ededed}
+.lvvols{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 22px}
+.lvvols[hidden]{display:none}
+.lvvols .vl{font-size:14px}
+.lvvols .vl input{width:130px;height:40px}
 .dur{flex:none;min-height:48px;padding:0 8px;margin-left:-3px;border-radius:10px;border:1px dashed var(--line);background:transparent;font-size:13px;font-weight:600;color:var(--mute)}
 .dur:hover{border-color:var(--ink);color:var(--ink)}
 .pre i{font-style:normal;font-size:13px;color:var(--ink);display:block;margin-top:4px}
@@ -278,7 +284,7 @@ body{padding-bottom:260px}
   <h2 class="n">Batterie</h2>
   <div class="presets" id="drums"></div>
   <div class="row" style="margin-top:10px">
-    <label class="tempo">Volume batterie <input type="range" id="dvol" min="0" max="100" value="70" style="width:140px"></label>
+    <label class="tempo">Volume batterie <input type="range" id="dvol" data-vol="dvol" min="0" max="100" value="70" style="width:140px"></label>
     <button class="chip" id="fill" aria-pressed="true">Roulements : oui</button>
   </div>
   <p class="note" style="margin-top:4px">Les roulements tombent sur la dernière mesure avant un changement de partie, et toutes les 4 mesures environ (à la fin d'un tour de grille).</p>
@@ -292,7 +298,7 @@ body{padding-bottom:260px}
 <section class="band st">
   <h2 class="n">Basse</h2>
   <div class="presets" id="basses"></div>
-  <div class="row" style="margin-top:10px"><label class="tempo">Volume basse <input type="range" id="bvol" min="0" max="100" value="70" style="width:140px"></label></div>
+  <div class="row" style="margin-top:10px"><label class="tempo">Volume basse <input type="range" id="bvol" data-vol="bvol" min="0" max="100" value="70" style="width:140px"></label></div>
 </section>
 
 <section class="band st">
@@ -378,9 +384,15 @@ body{padding-bottom:260px}
     <div class="lvbtn">
       <button class="chip" id="lvPen" aria-pressed="true">Penta</button>
       <button class="chip" id="lvFull" aria-pressed="false">Gamme</button>
+      <button class="chip" id="lvVol" aria-pressed="false">Volumes</button>
       <button class="chip" id="lvHide" title="Revenir à la page sans arrêter la musique">Page</button>
       <button class="chip play" id="lvStop">■ Stop</button>
     </div>
+  </div>
+  <div class="lvvols" id="lvVols" hidden>
+    <label class="vl">Accords<input type="range" min="0" max="100" data-vol="cvol" aria-label="Volume des accords"></label>
+    <label class="vl">Batterie<input type="range" min="0" max="100" data-vol="dvol" aria-label="Volume de la batterie"></label>
+    <label class="vl">Basse<input type="range" min="0" max="100" data-vol="bvol" aria-label="Volume de la basse"></label>
   </div>
   <svg id="lvFret" viewBox="0 0 980 230" role="img" aria-label="Manche avec les notes de la gamme"></svg>
   <p id="lvInfo"></p>
@@ -404,6 +416,11 @@ body{padding-bottom:260px}
     <div class="grp"><span class="gl">Groupe</span>
       <select class="sel" id="drum" aria-label="Batterie"></select>
       <select class="sel" id="bass" aria-label="Basse"></select>
+    </div>
+    <div class="grp vols"><span class="gl">Volumes</span>
+      <label class="vl">Accords<input type="range" min="0" max="100" data-vol="cvol" aria-label="Volume des accords"></label>
+      <label class="vl">Batterie<input type="range" min="0" max="100" data-vol="dvol" aria-label="Volume de la batterie"></label>
+      <label class="vl">Basse<input type="range" min="0" max="100" data-vol="bvol" aria-label="Volume de la basse"></label>
     </div>
     <div class="grp"><span class="gl">Grille</span>
       <button class="chip" id="saveBar">Enregistrer le morceau</button>
@@ -914,6 +931,7 @@ function bassBar(c,nx,t0,span,e){
 }
 let send,drumG,drumRv,fuzzIn,noiseBuf,openG=null;
 function setup2(){
+  if(S.cvol!==undefined)master.gain.value=.5*S.cvol/100;
   try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
   send=ac.createGain();send.gain.value=1;send.connect(conv);
   drumG=ac.createGain();drumG.gain.value=S.dvol/100*.55;
@@ -1032,6 +1050,7 @@ function drumBar(t0,bar,first,fill,from,to,N){
 }
 function renderAcc(){
   syncPart();
+  if(typeof syncVols==='function')syncVols();
   if(typeof cmRender==='function'&&!timer)try{cmRender()}catch(e){}
   if(typeof liveRender==='function')try{liveRender()}catch(e){}
   renderDurs();
@@ -1325,6 +1344,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
     activeId='c:'+key;render();cmRender();hear('c:'+key);
     const el=document.querySelector('#custom .card:last-child');if(el)el.scrollIntoView({behavior:'smooth',block:'nearest'})}
 });
+/* ===== volumes (barre, vue manche, sections) ===== */
+if(S.cvol===undefined)S.cvol=100;
+const VOLAPPLY={cvol:v=>{if(master)master.gain.value=.5*v/100},dvol:v=>{if(drumG)drumG.gain.value=v/100*.55},bvol:v=>{if(bassG)bassG.gain.value=v/100*.5}};
+function syncVols(){document.querySelectorAll('input[data-vol]').forEach(el=>{if(el!==document.activeElement)el.value=S[el.dataset.vol]})}
+document.addEventListener('input',e=>{const el=e.target;if(!el.dataset||!el.dataset.vol)return;const k=el.dataset.vol;S[k]=+el.value;VOLAPPLY[k](S[k]);
+  document.querySelectorAll(`input[data-vol="${k}"]`).forEach(x=>{if(x!==el)x.value=el.value});save()});
+document.addEventListener('click',e=>{const b=e.target.closest('#lvVol');if(!b)return;const v=$('lvVols');v.hidden=!v.hidden;b.setAttribute('aria-pressed',!v.hidden)});
+syncVols();
 function dice(){
   const pool=K.dia.filter(c=>c.q!=='dim'),out=['d0'];
   while(out.length<4){
