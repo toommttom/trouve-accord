@@ -138,7 +138,7 @@ code{font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--ink);back
 .more .menu button:hover{background:var(--pan2)}
 .ctl{gap:8px!important}
 .foldtab{position:absolute;right:max(4vw,16px);top:-34px;height:34px;padding:0 14px;border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;background:#0a0a0af2;font-size:13px;font-weight:600;color:var(--ink)}
-.bar.mini .grp:not(:first-child),.bar.mini .grp:first-child>:not(#play):not(#liveT):not(.gl){display:none}
+.bar.mini .grp:not(:first-child),.bar.mini .grp:first-child>:not(#play):not(#liveT):not(.gl),.bar.mini #liveT:not(.back){display:none}
 .bar.mini .grp{border:0;padding:0;background:none}
 .bar.mini .gl{display:none}
 .pb{margin:10px 0 0}
@@ -170,7 +170,7 @@ body.lvon{overflow:hidden}
 #lvInfo{margin:0;color:var(--mute);font-size:14px;text-align:center}
 #lvInfo b{color:var(--ink)}
 .lvrot{display:none;margin:0;text-align:center;color:var(--mute);font-size:13px}
-@media (orientation:portrait) and (max-width:600px){.lvrot{display:block}.lvch b{font-size:26px}}
+@media (orientation:portrait) and (max-width:600px){.lvch b{font-size:26px}.lvbtn{width:100%;margin-left:0;display:grid;grid-template-columns:repeat(5,1fr)}.lvbtn .chip{padding:0 4px;font-size:13px;min-width:0;justify-content:center}}
 #cmSvg{display:block;min-width:620px;width:100%;height:auto;cursor:pointer;touch-action:manipulation}
 #cmSvg .hit{fill:transparent}
 #cmSvg .hit:hover{fill:#ffffff10}
@@ -431,7 +431,7 @@ body{padding-bottom:260px}
   <div class="ctl">
     <div class="grp"><span class="gl">Lecture</span>
       <button class="chip play" id="play">Écouter</button>
-      <label class="tempo"><input type="range" id="tempo" min="50" max="160" value="80" aria-label="Tempo"><span id="bpm">80</span>&nbsp;BPM</label>
+      <label class="tempo"><input type="range" id="tempo" min="50" max="220" value="80" aria-label="Tempo"><span id="bpm">80</span>&nbsp;BPM</label>
       <select class="sel" id="meter" aria-label="Mesure"></select>
       <button class="chip" id="count" aria-pressed="true">Décompte : oui</button>
       <button class="chip" id="liveT" aria-pressed="true">Manche plein écran : oui</button>
@@ -591,12 +591,13 @@ function heavyV(ch){
     if(!fr.some((x,k)=>(STR[s0+k]+x)%12===fifth))continue;
     const pos=fr.filter(x=>x>0),mx=pos.length?Math.max(...pos):0,mn=pos.length?Math.min(...pos):0;
     if(mx-mn>3)continue;
+    if(pos.length<fr.length&&mx>5)continue;
     const opens=fr.length-pos.length,fing=new Set(pos).size;
     const sc=n*2+(s0===0?3:0)-mx*.4-(mx-mn)-fing*.5+opens*1.5;
     if(!best||sc>best.sc){const f=[-1,-1,-1,-1,-1,-1];fr.forEach((x,k)=>f[s0+k]=x);best={sc,f}}
   }
   if(!best)best={f:[-1,-1,-1,-1,-1,-1]};
-  const iv5=(fifth-ch.root+12)%12,nm=ch.rn+(iv5===6?'5b':iv5===8?'5#':'5');
+  const iv5=(fifth-ch.root+12)%12,nm=ch.rn+(iv5===6?'5(b5)':iv5===8?'5(#5)':'5');
   const tab=best.f.map(x=>x<0?'x':x).join(best.f.some(x=>x>=10)?'-':'');
   return VC[key]={f:best.f,nm,tab};
 }
@@ -673,19 +674,19 @@ function fretboard(){
   const minor=K.mode.iv[2]===3,tp=K.tp;
   const pen=(minor?[0,3,5,7,10]:[0,2,4,7,9]).map(v=>(tp+v)%12).filter(p=>K.scale.includes(p));
   const full=!!S.full,act=K.all.find(c=>c.id===activeId)||K.all.find(c=>c.id===S.prog[0])||K.dia[0];
-  const W=980,L=46,R=14,T=26,dy=34,N=15,fw=(W-L-R)/N,y=st=>T+(5-st)*dy;
+  const W=980,L=58,R=14,T=26,dy=34,N=15,fw=(W-L-R)/N,y=st=>T+(5-st)*dy;
   const nn=pc=>K.dia.find(c=>c.root===pc)?.rn||SH[pc];
   let s='';
   [3,5,7,9,15].forEach(f=>s+=`<circle cx="${L+(f-.5)*fw}" cy="${T+2.5*dy}" r="6" fill="#2a2a2a"/>`);
   s+=`<circle cx="${L+11.5*fw}" cy="${T+1.5*dy}" r="6" fill="#2a2a2a"/><circle cx="${L+11.5*fw}" cy="${T+3.5*dy}" r="6" fill="#2a2a2a"/>`;
   for(let f=0;f<=N;f++)s+=`<line x1="${L+f*fw}" y1="${T}" x2="${L+f*fw}" y2="${T+5*dy}" stroke="${f?'#333333':'#ededed'}" stroke-width="${f?1.5:5}"/>`;
   for(let f=1;f<=N;f++)if([3,5,7,9,12,15].includes(f))s+=`<text x="${L+(f-.5)*fw}" y="${T+5*dy+26}" fill="#8c8c8c" font-size="13" text-anchor="middle" font-family="Inter,system-ui,sans-serif">${f}</text>`;
-  (TUN[S.tun]||TUN[0]).l.forEach((n,st)=>{s+=`<line x1="${L}" y1="${y(st)}" x2="${W-R}" y2="${y(st)}" stroke="#6e6e6e" stroke-width="${2.2-st*.3}"/><text x="${L-30}" y="${y(st)+5}" fill="#8c8c8c" font-size="13" font-family="Inter,system-ui,sans-serif">${n}</text>`});
+  (TUN[S.tun]||TUN[0]).l.forEach((n,st)=>{s+=`<line x1="${L}" y1="${y(st)}" x2="${W-R}" y2="${y(st)}" stroke="#6e6e6e" stroke-width="${2.2-st*.3}"/><text x="4" y="${y(st)+5}" fill="#8c8c8c" font-size="13" font-family="Inter,system-ui,sans-serif">${n}</text>`});
   const col=HEX[act.fn];
   for(let st=0;st<6;st++)for(let f=0;f<=N;f++){
     const pc=(STR[st]+f)%12,inPen=pen.includes(pc),inSc=K.scale.includes(pc);
     if(!(inPen||(full&&inSc)))continue;
-    const cx=f?L+(f-.5)*fw:L-14,cy=y(st),root=pc===tp,tgt=act.pcs.includes(pc);
+    const cx=f?L+(f-.5)*fw:L-22,cy=y(st),root=pc===tp,tgt=act.pcs.includes(pc);
     const fill=root?'#e8d27a':inPen?'#ededed':'#d99ab8';
     if(tgt)s+=`<circle cx="${cx}" cy="${cy}" r="15" fill="none" stroke="${col}" stroke-width="3"/>`;
     s+=`<circle cx="${cx}" cy="${cy}" r="11" fill="${fill}"/><text x="${cx}" y="${cy+4}" fill="#0a0a0a" font-size="11" font-weight="600" text-anchor="middle" font-family="Inter,system-ui,sans-serif">${nn(pc)}</text>`;
@@ -1196,7 +1197,7 @@ function renderDurs(){
 }
 /* morceaux */
 const MK='trouveAccordsMorceaux';
-const SNAP=['t','m','tun','tempo','custom','parts','song','cur','chain','count','fill','dvol','bvol'];
+const SNAP=['t','m','tun','tempo','custom','parts','song','cur','chain','count','fill','dvol','bvol','cvol'];
 function getSongs(){try{const a=JSON.parse(localStorage.getItem(MK)||'[]');return Array.isArray(a)?a:[]}catch(e){return []}}
 function putSongs(a){try{localStorage.setItem(MK,JSON.stringify(a));return true}catch(e){alert('Impossible d\'enregistrer (stockage du navigateur plein ou bloqué).');return false}}
 function snapshot(){syncPart();const o={};SNAP.forEach(k=>o[k]=JSON.parse(JSON.stringify(S[k]===undefined?null:S[k])));return o}
@@ -1268,7 +1269,7 @@ function liveSync(){
   const on=!!(timer&&S.live&&!liveTmp);
   $('live').hidden=!on;document.body.classList.toggle('lvon',on);
   const lt=$('liveT');
-  lt.textContent=timer&&S.live&&liveTmp?'Afficher le manche':'Manche plein écran : '+(S.live?'oui':'non');lt.setAttribute('aria-pressed',S.live);
+  lt.textContent=timer&&S.live&&liveTmp?'Afficher le manche':'Manche plein écran : '+(S.live?'oui':'non');lt.setAttribute('aria-pressed',S.live);lt.classList.toggle('back',!!(timer&&S.live&&liveTmp));
   if(timer){if(!wake&&navigator.wakeLock)navigator.wakeLock.request('screen').then(w=>{wake=w;w.addEventListener('release',()=>{wake=null})}).catch(()=>{})}
   else if(wake){wake.release().catch(()=>{});wake=null}
   liveRender();
@@ -1276,7 +1277,9 @@ function liveSync(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&timer&&!wake&&navigator.wakeLock)navigator.wakeLock.request('screen').then(w=>{wake=w;w.addEventListener('release',()=>{wake=null})}).catch(()=>{})});
 function liveRender(){
   if($('live').hidden)return;
-  $('lvFret').innerHTML=$('fret').innerHTML;
+  const vert=innerHeight>innerWidth&&innerWidth<700,fs=$('fret').innerHTML;
+  $('lvFret').setAttribute('viewBox',vert?'0 0 230 980':'0 0 980 230');
+  $('lvFret').innerHTML=vert?'<g transform="translate(230,0) rotate(90)">'+fs.replace(/<text x="([\d.]+)" y="([\d.]+)"/g,(m,x,y)=>`<text x="${x}" y="${y}" transform="rotate(-90 ${x} ${+y-4})"`)+'</g>':fs;
   const n=S.prog.length,act=K.all.find(c=>c.id===activeId)||K.all.find(c=>c.id===S.prog[0]);
   $('lvNow').textContent=act?voice(act,K.scale,S.plan).nm:'–';
   const i=playIdx>=0?playIdx:0,nx=n>1?K.all.find(c=>c.id===S.prog[(i+1)%n]):null;
@@ -1295,6 +1298,7 @@ document.addEventListener('click',e=>{
   else if(b.id==='lvFull'){S.full=true;render()}
   else if(b.id==='liveT'){if(timer&&S.live&&liveTmp)liveTmp=false;else{S.live=!S.live;liveTmp=false;save()}liveSync()}
 });
+addEventListener('resize',()=>liveRender());
 liveSync();
 /* ===== ajouter un accord en posant les notes sur le manche ===== */
 if(!['fret','name'].includes(S.cmode))S.cmode='fret';
@@ -1514,8 +1518,9 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.del){S.custom=(S.custom||[]).filter(x=>x!==d.del);render()}
   else if(d.go){const [t,m]=d.go.split(',');
-    const keep=S.prog.map(id=>{const c=K.all.find(x=>x.id===id);if(!c||c.custom)return id;const nm=c.name;S.custom=S.custom||[];if(!S.custom.includes(nm))S.custom.push(nm);return 'c:'+nm});
-    S.prog=keep;S.t=TON.findIndex(x=>x[1]===+t);S.m=m;render()}
+    syncPart();const conv=id=>{const c=K.all.find(x=>x.id===id);if(!c||c.custom)return id;const nm=c.name;S.custom=S.custom||[];if(!S.custom.includes(nm))S.custom.push(nm);return 'c:'+nm};
+    S.parts.forEach(p=>{if(Array.isArray(p.prog))p.prog=p.prog.map(conv)});
+    S.prog=(S.parts[S.cur].prog||[]).slice();S.t=TON.findIndex(x=>x[1]===+t);S.m=m;render()}
   else if(d.u){S.tun=+d.u;render()}
   else if(d.t){S.t=+d.t;render()}
   else if(d.m){S.m=d.m;render()}
