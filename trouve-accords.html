@@ -171,6 +171,14 @@ body.lvon{overflow:hidden}
 #lvInfo b{color:var(--ink)}
 .lvrot{display:none;margin:0;text-align:center;color:var(--mute);font-size:13px}
 @media (orientation:portrait) and (max-width:600px){.lvrot{display:block}.lvch b{font-size:26px}}
+#cmSvg{display:block;min-width:620px;width:100%;height:auto;cursor:pointer;touch-action:manipulation}
+#cmSvg .hit{fill:transparent}
+#cmSvg .hit:hover{fill:#ffffff10}
+.cmc{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.cmc button{min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--pan);font-size:14px;font-weight:500}
+.cmc button.best{border-color:var(--ink)}
+.cmc button small{color:var(--mute);margin-left:6px;font-weight:400}
+.cmtab{font:500 18px "JetBrains Mono",monospace;letter-spacing:.06em}
 .dur{flex:none;min-height:48px;padding:0 8px;margin-left:-3px;border-radius:10px;border:1px dashed var(--line);background:transparent;font-size:13px;font-weight:600;color:var(--mute)}
 .dur:hover{border-color:var(--ink);color:var(--ink)}
 .pre i{font-style:normal;font-size:13px;color:var(--ink);display:block;margin-top:4px}
@@ -227,12 +235,24 @@ body{padding-bottom:260px}
 
 <section class="band st cont">
   <h2>Tes accords à toi</h2>
-  <p class="sub">Tape n'importe quel accord, même hors gamme, et il apparaît ici avec son doigté. Exemples : <code>Fmaj7#11</code> <code>B7</code> <code>Esus2</code> <code>C#m9</code> <code>Bbadd9</code> <code>Gm6</code> <code>F#7sus4</code> <code>Ddim7</code>. Ces accords ne sont pas transposés quand tu changes de tonalité.</p>
-  <form id="cform" class="row" autocomplete="off">
-    <input id="cin" type="text" placeholder="ex. Fmaj7#11" aria-label="Nom de l'accord">
-    <button class="chip" type="submit">Ajouter l'accord</button>
-    <span id="cerr" class="empty"></span>
-  </form>
+  <p class="sub">Ajoute n'importe quel accord, même hors gamme. Ces accords ne sont pas transposés quand tu changes de tonalité.</p>
+  <div class="toggle" role="group" aria-label="Façon d'ajouter un accord" style="display:inline-flex;margin-bottom:12px">
+    <button id="cmFret" aria-pressed="true">Sur le manche</button>
+    <button id="cmName" aria-pressed="false">Par le nom</button>
+  </div>
+  <div id="cmFretBox">
+    <p class="note" style="margin:0 0 6px">Touche une case par corde pour poser tes doigts (retouche pour l'enlever). La colonne <b>0</b> à gauche, c'est la corde à vide. Une corde sans note n'est pas jouée.</p>
+    <div class="fb"><svg id="cmSvg" viewBox="0 0 760 214" role="img" aria-label="Manche pour poser les notes de ton accord"></svg></div>
+    <div class="ana" id="cmOut" style="margin-top:8px"></div>
+  </div>
+  <div id="cmNameBox" hidden>
+    <p class="note" style="margin:0 0 6px">Tape le nom, l'appli trouve un doigté. Exemples : <code>Fmaj7#11</code> <code>B7</code> <code>Esus2</code> <code>C#m9</code> <code>Bbadd9</code> <code>Gm6</code> <code>F#7sus4</code> <code>Ddim7</code>.</p>
+    <form id="cform" class="row" autocomplete="off">
+      <input id="cin" type="text" placeholder="ex. Fmaj7#11" aria-label="Nom de l'accord">
+      <button class="chip" type="submit">Ajouter l'accord</button>
+      <span id="cerr" class="empty"></span>
+    </form>
+  </div>
   <div class="rack" id="custom" style="margin-top:12px"></div>
 </section>
 
@@ -505,8 +525,11 @@ function build(){
   const minor=mode.iv[2]===3;
   const sp=(minor?SP_MIN:SP_MAJ).map(s=>mk('e'+s.id,ti+s.deg,(tp+s.semi)%12,s.q,s.rom,s.deg,'epice',s.why,true))
     .filter(c=>!dia.some(d=>d.root===c.root&&d.q===c.q));
-  const cu=(S.custom||[]).map(t=>{const c=parseChord(t);if(!c)return null;
-    const out=c.pcs.filter(p=>!scale.includes(p)).map(p=>c.notes[c.pcs.indexOf(p)]);
+  const cu=(S.custom||[]).map(t=>{const sp3=String(t).split('@'),c=parseChord(sp3[0]);if(!c)return null;
+    if(sp3[1]&&+sp3[2]===S.tun){const fx=sp3[1].split(',').map(Number);if(fx.length===6&&fx.every(x=>x>=-1&&x<=15)){c.fixed=fx;c.disp=sp3[0];c.namePcs=c.pcs.slice();
+      fx.forEach((x,k)=>{if(x<0)return;const pc=(STR[k]+x)%12;if(!c.pcs.includes(pc)){c.pcs.push(pc);c.notes.push((useFlat?FL:SH)[pc])}})}}
+    const plays=c.fixed?[...new Set(c.fixed.map((x,k)=>x<0?null:(STR[k]+x)%12).filter(x=>x!==null))]:c.pcs;
+    const out=plays.filter(p=>!scale.includes(p)).map(p=>c.pcs.includes(p)?c.notes[c.pcs.indexOf(p)]:(useFlat?FL:SH)[p]);
     return Object.assign(c,{id:'c:'+t,rom:'libre',deg:null,fn:'libre',sp:true,
       why:out.length?`Hors gamme : ${out.join(' ')}. Ça va frotter ou colorer, à toi de juger.`:'Toutes ses notes sont dans la gamme.'})}).filter(Boolean);
   return {tn,tp,mode,scale,dia,sp,cu,all:[...dia,...sp,...cu]};
@@ -533,6 +556,8 @@ function heavyV(ch){
   return VC[key]={f:best.f,nm,tab};
 }
 function voice(ch,scale,plan){
+  if(ch.fixed){const f=ch.fixed,ex=[...new Set(f.map((x,k)=>x<0?null:(STR[k]+x)%12).filter(x=>x!==null&&!(ch.namePcs||ch.pcs).includes(x)))];
+    return {f,nm:(ch.disp||ch.name)+(ex.length?'(+'+ex.map(x=>(useFlat?FL:SH)[x]).join(',')+')':''),tab:f.map(x=>x<0?'x':x).join(f.some(x=>x>=10)?'-':'')}}
   if(S.heavy)return heavyV(ch);
   const key=ch.name+'|'+plan+'|'+scale.join(',')+'|'+STR.join(',');if(VC[key])return VC[key];
   const ct=new Set(ch.pcs),req=new Set(ch.req||ch.pcs),allow=new Set();
@@ -1007,6 +1032,7 @@ function drumBar(t0,bar,first,fill,from,to,N){
 }
 function renderAcc(){
   syncPart();
+  if(typeof cmRender==='function'&&!timer)try{cmRender()}catch(e){}
   if(typeof liveRender==='function')try{liveRender()}catch(e){}
   renderDurs();
   if(document.activeElement!==$('meter'))$('meter').value=S.meter;
@@ -1223,6 +1249,82 @@ document.addEventListener('click',e=>{
   else if(b.id==='liveT'){if(timer&&S.live&&liveTmp)liveTmp=false;else{S.live=!S.live;liveTmp=false;save()}liveSync()}
 });
 liveSync();
+/* ===== ajouter un accord en posant les notes sur le manche ===== */
+if(!['fret','name'].includes(S.cmode))S.cmode='fret';
+let CMF=[-1,-1,-1,-1,-1,-1];
+const QNOM={'':'majeur','m':'mineur','5':'power chord','dim':'diminué','aug':'augmenté','sus2':'sus2','sus4':'sus4','6':'sixte','m6':'mineur sixte','7':'septième','maj7':'septième majeure','m7':'mineur septième','m7b5':'demi-diminué','dim7':'diminué septième','mmaj7':'mineur septième majeure','add9':'add9','madd9':'mineur add9','add11':'add11','madd11':'mineur add11','9':'neuvième','maj9':'neuvième majeure','m9':'mineur neuvième','7sus4':'7sus4','7sus2':'7sus2','maj7#11':'maj7#11','m11':'mineur onzième','6/9':'6/9','7#9':'7#9 (Hendrix)','7b9':'7b9','maj7sus2':'maj7sus2'};
+function nameChord(f){
+  const sn=[];f.forEach((x,k)=>{if(x>=0)sn.push(STR[k]+x)});
+  if(!sn.length)return {pcs:[],res:[]};
+  const pcs=[...new Set(sn.map(m=>m%12))],bass=Math.min(...sn)%12,res=[];
+  if(pcs.length<2)return {pcs,bass,res};
+  for(const r of pcs)for(const q of Object.keys(QNOM)){
+    if(q==='5'&&pcs.length!==2)continue;
+    const iv=QD[q];if(!iv)continue;const cs=iv.map(v=>(r+v)%12);
+    const extra=pcs.filter(p=>!cs.includes(p)),miss=cs.filter(p=>!pcs.includes(p));
+    if(miss.some(p=>(p-r+12)%12!==7))continue;
+    if(miss.length&&(iv.length<4||q==='6'||q==='m6'||pcs.length<3))continue;
+    let sc=-extra.length*6-miss.length*1.5+(r===bass?4:0)-iv.length*.4-q.length*.05;
+    if(['','m','5'].includes(q))sc+=.6;
+    if(q==='6'||q==='m6')sc-=1.2;
+    res.push({r,q,extra,sc});
+  }
+  res.sort((a,b)=>b.sc-a.sc);
+  const seen=new Set(),out=[];
+  for(const x of res){const nm=(useFlat?FL:SH)[x.r]+x.q;if(seen.has(nm))continue;seen.add(nm);x.nm=nm;x.slash=x.r!==bass?nm+'/'+(useFlat?FL:SH)[bass]:nm;out.push(x);if(out.length===4)break}
+  return {pcs,bass,res:out.filter(x=>!x.extra.length).length?out.filter(x=>!x.extra.length):[]};
+}
+function cmDraw(){
+  const W=760,L=58,R=12,T=22,dy=32,N=12,fw=(W-L-R)/N,y=st=>T+(5-st)*dy;let s='';
+  [3,5,7,9].forEach(f=>s+=`<circle cx="${L+(f-.5)*fw}" cy="${T+2.5*dy}" r="5" fill="#2a2a2a"/>`);
+  s+=`<circle cx="${L+11.5*fw}" cy="${T+1.5*dy}" r="5" fill="#2a2a2a"/><circle cx="${L+11.5*fw}" cy="${T+3.5*dy}" r="5" fill="#2a2a2a"/>`;
+  for(let f=0;f<=N;f++)s+=`<line x1="${L+f*fw}" y1="${T}" x2="${L+f*fw}" y2="${T+5*dy}" stroke="${f?'#333':'#ededed'}" stroke-width="${f?1.5:5}"/>`;
+  for(let f=1;f<=N;f++)if([1,3,5,7,9,12].includes(f))s+=`<text x="${L+(f-.5)*fw}" y="${T+5*dy+24}" fill="#8c8c8c" font-size="13" text-anchor="middle" font-family="Inter,system-ui,sans-serif">${f}</text>`;
+  s+=`<text x="${L-24}" y="${T+5*dy+24}" fill="#8c8c8c" font-size="13" text-anchor="middle" font-family="Inter,system-ui,sans-serif">0</text>`;
+  const lab=(TUN[S.tun]||TUN[0]).l;
+  for(let st=0;st<6;st++){
+    s+=`<line x1="${L-40}" y1="${y(st)}" x2="${W-R}" y2="${y(st)}" stroke="#6e6e6e" stroke-width="${2.2-st*.3}"/>`;
+    s+=`<text x="8" y="${y(st)+5}" fill="#8c8c8c" font-size="13" font-family="Inter,system-ui,sans-serif">${lab[st]}</text>`;
+    for(let f=0;f<=N;f++){const cx=f?L+(f-.5)*fw:L-24;s+=`<rect class="hit" data-cs="${st}" data-cf="${f}" x="${cx-(f?fw/2:20)}" y="${y(st)-dy/2}" width="${f?fw:40}" height="${dy}"/>`}
+    const x=CMF[st];
+    if(x<0)s+=`<text x="${L-24}" y="${y(st)+5}" fill="#6e6e6e" font-size="15" text-anchor="middle" font-family="Inter,system-ui,sans-serif" pointer-events="none">×</text>`;
+    else{const cx=x?L+(x-.5)*fw:L-24,pc=(STR[st]+x)%12;
+      s+=`<circle cx="${cx}" cy="${y(st)}" r="12" fill="${x?'#ededed':'none'}" stroke="#ededed" stroke-width="2" pointer-events="none"/><text x="${cx}" y="${y(st)+4}" fill="${x?'#0a0a0a':'#ededed'}" font-size="11" font-weight="600" text-anchor="middle" font-family="Inter,system-ui,sans-serif" pointer-events="none">${(useFlat?FL:SH)[pc]}</text>`}
+  }
+  $('cmSvg').innerHTML=s;
+}
+function cmRender(){
+  const fr=S.cmode==='fret';$('cmFretBox').hidden=!fr;$('cmNameBox').hidden=fr;
+  $('cmFret').setAttribute('aria-pressed',fr);$('cmName').setAttribute('aria-pressed',!fr);
+  if(!fr)return;
+  cmDraw();
+  const f=CMF,on=f.filter(x=>x>=0).length,tab=f.map(x=>x<0?'x':x).join(f.some(x=>x>=10)?'-':'');
+  if(!on){$('cmOut').innerHTML='<span class="empty">Pose au moins 2 notes sur le manche.</span>';return}
+  const {pcs,res}=nameChord(f),fx=f.filter(x=>x>0),span=fx.length?Math.max(...fx)-Math.min(...fx):0;
+  const notes=f.map((x,k)=>x<0?null:(useFlat?FL:SH)[(STR[k]+x)%12]).filter(Boolean).join(' ');
+  const inSc=pcs.filter(p=>!K.scale.includes(p)).map(p=>(useFlat?FL:SH)[p]);
+  let h=`<div class="row" style="justify-content:space-between"><span><span class="cmtab">${tab}</span> &nbsp;<span style="color:var(--mute)">${notes}</span></span>
+    <span class="row"><button class="chip" id="cmHear">▶ Écouter</button><button class="chip" id="cmClear">Effacer</button></span></div>`;
+  if(span>4)h+=`<p class="note" style="margin:4px 0 0">Écart de ${span} cases entre tes doigts : ça risque d'être dur à jouer.</p>`;
+  if(pcs.length<2)h+='<p class="note" style="margin:6px 0 0">Une seule note différente pour l\'instant : ajoute-en une autre pour former un accord.</p>';
+  else if(!res.length)h+=`<p style="margin:8px 0 0">Pas de nom d'accord classique pour ces notes (<b>${[...new Set(pcs)].map(p=>(useFlat?FL:SH)[p]).join(' ')}</b>). C'est peut-être un cluster : tu peux quand même l'ajouter, il gardera ton doigté.</p>
+      <div class="cmc"><button data-cmadd="${(useFlat?FL:SH)[Math.min(...f.map((x,k)=>x<0?99:STR[k]+x))%12]}5">+ Ajouter (nommé ${(useFlat?FL:SH)[Math.min(...f.map((x,k)=>x<0?99:STR[k]+x))%12]}…)</button></div>`;
+  else h+=`<p style="margin:8px 0 0">C'est sûrement : <b>${res[0].slash}</b> <span style="color:var(--mute)">(${frName((useFlat?FL:SH)[res[0].r])} ${QNOM[res[0].q]}${res[0].slash!==res[0].nm?', avec '+frName((useFlat?FL:SH)[nameChord(f).bass])+' à la basse':''})</span>${inSc.length?` · hors gamme : <b>${inSc.join(' ')}</b>`:' · toutes les notes sont dans ta gamme'}</p>
+      <div class="cmc">${res.map((x,i)=>`<button class="${i?'':'best'}" data-cmadd="${x.slash}">+ Ajouter ${x.slash}<small>${QNOM[x.q]}</small></button>`).join('')}</div>
+      ${res.length>1?'<p class="note" style="margin:6px 0 0">Les mêmes notes peuvent avoir plusieurs noms : choisis celui qui a du sens dans ton morceau (souvent celui dont la note grave est la fondamentale).</p>':''}`;
+  $('cmOut').innerHTML=h;
+}
+$('cmSvg').addEventListener('click',e=>{const r=e.target.closest('[data-cs]');if(!r)return;const st=+r.dataset.cs,f=+r.dataset.cf;
+  CMF[st]=CMF[st]===f?-1:f;cmRender();
+  try{audio();ac.resume();if(CMF[st]>=0){wet.gain.value=.3;pluck(STR[st]+CMF[st],ac.currentTime+.02,1.6,.14)}}catch(err){}});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='cmFret'||b.id==='cmName'){S.cmode=b.id==='cmFret'?'fret':'name';cmRender();save()}
+  else if(b.id==='cmClear'){CMF=[-1,-1,-1,-1,-1,-1];cmRender()}
+  else if(b.id==='cmHear'){try{audio();ac.resume();wet.gain.value=S.plan?.7:.3;let k=0;CMF.forEach((x,st)=>{if(x>=0)pluck(STR[st]+x,ac.currentTime+.03+.03*k++,2.6,.12)})}catch(err){}}
+  else if(b.dataset.cmadd){const key=b.dataset.cmadd+'@'+CMF.join(',')+'@'+S.tun;S.custom=S.custom||[];if(!S.custom.includes(key))S.custom.push(key);
+    activeId='c:'+key;render();cmRender();hear('c:'+key);
+    const el=document.querySelector('#custom .card:last-child');if(el)el.scrollIntoView({behavior:'smooth',block:'nearest'})}
+});
 function dice(){
   const pool=K.dia.filter(c=>c.q!=='dim'),out=['d0'];
   while(out.length<4){
