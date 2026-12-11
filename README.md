@@ -47,6 +47,7 @@ L'appli suit l'ordre de création d'un morceau, en 10 étapes.
 
 ### 7. Parties du morceau
 - Plusieurs parties (couplet, refrain, pont, explosion…), chacune avec **sa grille, sa mesure, son tempo, sa batterie, sa basse, son son et sa version**.
+- **Idées de suites** : quand tu ajoutes une partie (ou que sa grille est vide), la barre du bas propose 5 pistes d'après la partie d'avant (même famille avec un autre départ, éclaircir, assombrir, ouvrir avec moins d'accords, couleur empruntée). ▶ pour écouter, « Prendre » pour la mettre dans ta grille. Le bouton « Idées de suites » de la section Parties les montre avec leurs explications.
 - **Tempo par partie** : un pont plus lent, une explosion plus rapide… Boutons ÷2 et ×2 pour passer en demi-tempo ou en tempo doublé (astuce : en tempo doublé, double aussi la durée des accords pour garder le même rythme d'accords).
 - Pendant la lecture, cliquer sur une partie la met en attente : elle démarre à la fin du tour de grille.
 - Mode **« Enchaîner »** : les parties s'enchaînent toutes seules, chacune jouée le nombre de tours choisi. Tu as les deux mains sur la guitare.

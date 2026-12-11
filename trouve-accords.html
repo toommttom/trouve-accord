@@ -70,6 +70,21 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .slot b{display:block;font-family:Inter,system-ui,sans-serif;font-size:17px}
 .slot small{font-size:13px;color:var(--mute)}
 .slot.now{background:var(--pan2);border-color:var(--c)}
+.ideabar{display:flex;gap:8px;overflow-x:auto;align-items:stretch;padding:2px 0 6px}
+.ideabar[hidden],.ideasbox[hidden]{display:none}
+.ideabar .ih{flex:none;display:flex;flex-direction:column;justify-content:center;gap:2px;font-size:12px;color:var(--mute);max-width:150px}
+.ideabar .ih b{color:var(--ink);font-size:13px}
+.ideabar .ih span{display:flex;gap:6px}
+.idea,.idea2{flex:none;border:1px solid var(--line);border-radius:10px;background:var(--pan);padding:6px 8px;display:flex;flex-direction:column;gap:3px}
+.idea b{font-size:15px;white-space:nowrap}
+.idea small,.idea2 small{font-size:12px;color:var(--mute)}
+.ib{display:flex;gap:6px}
+.ideabar button,.ideasbox button{min-height:34px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--pan2);font-size:13px;font-weight:600;color:var(--ink)}
+.ideasbox{margin-top:10px}
+.ideas2{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
+.idea2{padding:10px 12px;gap:4px}
+.idea2 b{font-size:17px}
+.idea2 p{margin:2px 0 6px;font-size:14px;color:var(--mute)}
 .empty{color:var(--mute);font-size:14px}
 .ctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .ctl .chip{min-height:44px;font-size:15px}
@@ -337,7 +352,9 @@ body{padding-bottom:260px}
   <div class="row" style="margin-top:8px">
     <button class="chip" id="addpart2">+ Ajouter une partie (copie de la partie actuelle)</button>
     <button class="chip" id="chain2" aria-pressed="false">Enchaîner tout seul : non</button>
+    <button class="chip" id="ideasBtn" aria-pressed="false">Idées de suites</button>
   </div>
+  <div class="ideasbox" id="ideasBox" hidden></div>
   <p class="note">Raccourcis clavier (et pédales Bluetooth qui envoient des touches) : <code>Espace</code> lance ou arrête, <code>1</code> à <code>9</code> choisissent une partie, <code>→</code> ou <code>Page suivante</code> passent à la partie suivante, <code>←</code> ou <code>Page précédente</code> à la précédente.</p>
 </section>
 
@@ -430,6 +447,7 @@ body{padding-bottom:260px}
 </div>
 <div class="bar"><button id="fold" class="foldtab" aria-pressed="false" title="Replier la barre pour voir le manche">▾ Replier</button><div class="in">
   <div id="parts" role="group" aria-label="Parties du morceau"></div>
+  <div class="ideabar" id="ideaBar" hidden></div>
   <div class="slots" id="slots" aria-label="Ta suite"></div>
   <div class="ctl">
     <div class="grp"><span class="gl">Lecture</span>
@@ -1093,6 +1111,7 @@ function renderAcc(){
   if(typeof cmRender==='function'&&!timer)try{cmRender()}catch(e){}
   if(typeof liveRender==='function')try{liveRender()}catch(e){}
   renderDurs();
+  try{renderIdeas()}catch(e){}
   if(document.activeElement!==$('meter'))$('meter').value=S.meter;
   $('parts').innerHTML=S.parts.map((p,i)=>`<button class="pt${nextPart===i&&timer?' q':''}" data-part="${i}" aria-pressed="${i===S.cur}" title="Raccourci : ${i+1}">${esc(p.nom)}<small>×${p.reps||2}</small></button>`).join('')+
     `<button class="pt" data-addpart="1" title="Ajouter une partie">+ Partie</button>${S.parts.length>1?`<button class="pt" data-pdel="${S.cur}" title="Supprimer la partie sélectionnée">✕ Supprimer ${esc(S.parts[S.cur].nom)}</button>`:''}<button class="pt" id="chain" aria-pressed="${S.chain}">Enchaîner : ${S.chain?'oui':'non'}</button>`;
@@ -1142,7 +1161,7 @@ document.addEventListener('click',e=>{
   if(d.part!==undefined)goPart(+d.part);
   else if(d.addpart||b.id==='addpart2'){if(S.parts.length>=8)return;syncPart();const p=JSON.parse(JSON.stringify(S.parts[S.cur]));
     const used=S.parts.map(x=>x.nom);p.nom=PNOMS.find(n=>!used.includes(n))||('Partie '+(S.parts.length+1));p.reps=2;p.id='p'+Math.random().toString(36).slice(2,9);
-    S.parts.push(p);if(timer){nextPart=S.parts.length-1;renderAcc();save()}else{loadPart(S.parts.length-1);render()}}
+    S.parts.push(p);ideaFor=p.id;ideaSnap=JSON.stringify(p.prog||[]);if(timer){nextPart=S.parts.length-1;renderAcc();save()}else{loadPart(S.parts.length-1);render()}}
   else if(d.pdel!==undefined){const i=+d.pdel;if(S.parts.length<2||!confirm('Supprimer la partie « '+S.parts[i].nom+' » ?'))return;
     syncPart();const gone=S.parts[i].id;S.song=S.song.filter(x=>x!==gone);S.parts.splice(i,1);nextPart=null;
     if(i===S.cur){S.cur=Math.min(i,S.parts.length-1);const p=S.parts[S.cur];PK.forEach(k=>{if(PB.includes(k))S[k]=!!p[k];else if(p[k]!==undefined)S[k]=Array.isArray(p[k])?p[k].slice():p[k]});if(p.swing===undefined)S.swing=0;if(p.meter===undefined)S.meter='4/4';if(!Array.isArray(p.durs))S.durs=[]}
@@ -1742,6 +1761,59 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-sgp],[data
   const nm=x.nom.replace(/[\\/:*?"<>|]+/g,'').trim()||'morceau';
   dlBytes(bytes,nm+(gp?'.gp5':'.mid'),gp?'application/octet-stream':'audio/midi');
   flash(gp?'Fichier Guitar Pro téléchargé : ouvre-le avec TuxGuitar.':'Fichier MIDI téléchargé (le son MIDI ne représente pas le vrai son de l\'appli).');
+});
+
+/* ===== idées de suites pour la partie suivante ===== */
+let ideaFor=null,ideaSnap='',ideasOpen=false;const ideaHide=new Set();
+function ideaSrc(){const P=S.parts,c=S.cur;for(let j=c-1;j>=0;j--)if((P[j].prog||[]).length)return j;for(let j=c+1;j<P.length;j++)if((P[j].prog||[]).length)return j;return -1}
+function ideas(){
+  const j=ideaSrc();if(j<0)return null;const sp=S.parts[j];
+  const src=(sp.prog||[]).map((id,i)=>({c:K.all.find(x=>x.id===id),d:DUR.includes((sp.durs||[])[i])?sp.durs[i]:1})).filter(x=>x.c);
+  if(!src.length)return null;
+  const D=K.dia,minor=K.mode.iv[2]===3,odd=c=>c&&(c.q==='dim'||c.q==='aug'),four=odd(D[3])?D[1]:D[3],sev=odd(D[6])?D[3]:D[6],spc=id=>K.sp.find(c=>c.id==='e'+id),L=[],n=(c,d=1)=>({c,d});
+  const srcKey=src.map(a=>a.c.id).join()+'|'+src.map(a=>a.d).join(),srcIds=new Set(src.map(a=>a.c.id));
+  const add=(k,t,arr,x,keepOdd)=>{if(arr.some(a=>!a||!a.c))return;
+    if(!keepOdd&&arr.some(a=>(a.c.q==='dim'||a.c.q==='aug')&&!srcIds.has(a.c.id)))return;
+    const ids=arr.map(a=>a.c.id),key=ids.join()+'|'+arr.map(a=>a.d).join();
+    if(key===srcKey||L.some(o=>o.key===key))return;L.push({k,t,ids,durs:arr.map(a=>a.d),x,key})};
+  const dist=[...new Set(src.map(a=>a.c.id))];
+  if(dist.length>=2){let r=src.findIndex((a,i)=>i>0&&a.c.id!==src[0].c.id&&(a.c.deg===5||a.c.deg===3));if(r<0)r=src.findIndex((a,i)=>i>0&&a.c.id!==src[0].c.id);
+    const rot=src.slice(r).concat(src.slice(0,r));
+    add('famille','Même famille, autre départ',rot,`Les accords de la partie « ${sp.nom} », mais on démarre sur ${rot[0].c.name} : même couleur, autre élan. Très courant entre un couplet et un refrain.`,true)}
+  if(minor)add('clair','Éclaircir',[n(D[2]),n(sev),n(D[0]),n(D[5])],`On part de ${D[2].name}, le relatif majeur (la gamme majeure qui a les mêmes notes) : ça s'éclaire et ça décolle sans changer de tonalité.`);
+  else add('clair','Décoller',[n(four),n(D[0]),n(D[4]),n(D[5])],`On démarre sur ${four.name}, l'accord qui « ouvre » : l'effet de décollage typique des refrains.`);
+  if(minor){const V=spc('V')||D[4];add('sombre','Assombrir, tendre',[n(D[3]),n(D[0]),n(V),n(D[0])],`${V.name} tire fort vers ${D[0].name} : tension, côté dramatique.`+(V.sp?` Il est en majeur, emprunté au mineur harmonique.`:''))}
+  else{const iv=spc('iv');add('sombre','Assombrir',[n(D[5]),n(four),n(iv||D[1]),n(D[0])],iv?`On part du relatif mineur ${D[5].name}, puis ${iv.name}, le 4 en mineur emprunté, serre le cœur juste avant de revenir à ${D[0].name}.`:`On part de ${D[5].name}, le relatif mineur : plus sombre, plus intime.`)}
+  const oth=dist.filter(id=>id!==src[0].c.id).map(id=>K.all.find(c=>c.id===id)),two=oth.length>=2?oth.slice(0,2):[src[0].c,D[3]];
+  add('ouvrir','Ouvrir (moins d\'accords)',[n(two[0],2),n(two[1],2)],'Deux accords de 2 mesures : de la place pour un mur de son, des notes tenues et du larsen. Le côté shoegaze qui respire.',true);
+  const b=(minor?spc('IV'):spc('bVII'))||K.sp.find(c=>!srcIds.has(c.id)&&c.id!=='eI'&&c.id!=='ei');
+  if(b)add('emprunt','Couleur empruntée',minor?[n(D[0]),n(b),n(D[5]),n(sev)]:[n(D[0]),n(b),n(b.root===four.root?D[4]:four),n(D[0])],`${b.name} (${b.rom}) n'est pas dans la gamme. ${b.why}`);
+  return {src:sp.nom,list:L};
+}
+const ideaChords=it=>it.ids.map((id,k)=>{const c=K.all.find(x=>x.id===id);return c.name+(it.durs[k]!==1?' ('+(it.durs[k]===.5?'½':it.durs[k])+')':'')}).join(' – ');
+const ideaRoms=it=>it.ids.map(id=>K.all.find(x=>x.id===id).rom).join(' ');
+function ideaShowBar(){const p=S.parts[S.cur];if(!p||ideaHide.has(p.id))return false;return !S.prog.length||(ideaFor===p.id&&JSON.stringify(S.prog)===ideaSnap)}
+function renderIdeas(){
+  const I=ideas(),p=S.parts[S.cur]||{},bar=$('ideaBar'),box=$('ideasBox');
+  const show=!!(I&&I.list.length&&ideaShowBar());bar.hidden=!show;
+  if(show)bar.innerHTML=`<div class="ih"><b>Idées pour « ${esc(p.nom||'')} »</b>d'après « ${esc(I.src)} »<span><button data-idopen="1">Pourquoi ?</button><button data-idx="1" aria-label="Masquer les idées">✕</button></span></div>`+
+    I.list.map((it,i)=>`<div class="idea"><b>${esc(ideaChords(it))}</b><small>${esc(it.t)}</small><span class="ib"><button data-idplay="${i}" aria-label="Écouter">▶</button><button data-idtake="${i}">Prendre</button></span></div>`).join('');
+  $('ideasBtn').textContent=(ideasOpen?'▾ ':'')+'Idées de suites pour « '+(p.nom||'')+' »';$('ideasBtn').setAttribute('aria-pressed',ideasOpen);
+  box.hidden=!ideasOpen;
+  if(ideasOpen)box.innerHTML=!I?'<p class="empty">Mets d\'abord des accords dans une autre partie : les idées partent de la partie d\'avant.</p>':
+    `<p class="sub" style="margin:0 0 8px">Pistes pour « ${esc(p.nom||'')} », d'après « ${esc(I.src)} ». Écoute, prends celle qui te parle, puis modifie-la comme tu veux.</p><div class="ideas2">`+
+    I.list.map((it,i)=>`<div class="idea2"><b>${esc(ideaChords(it))}</b><small>${esc(it.t)} · ${esc(ideaRoms(it))}</small><p>${esc(it.x)}</p><span class="ib"><button data-idplay="${i}">▶ Écouter</button><button data-idtake="${i}">Mettre dans ma grille</button></span></div>`).join('')+'</div>';
+}
+function ideaPlay(ix){const I=ideas(),it=I&&I.list[ix];if(!it)return;
+  try{audio();ac.resume();wet.gain.value=S.plan?.7:.3;let t=ac.currentTime+.05;it.ids.forEach((id,k)=>{const c=K.all.find(x=>x.id===id),d=Math.min(it.durs[k],2)*.8;strum(c,t,d+.5);t+=d})}catch(e){}}
+function ideaTake(ix){const I=ideas(),it=I&&I.list[ix],p=S.parts[S.cur];if(!it||!p)return;
+  if(S.prog.length&&!ideaShowBar()&&!confirm('Remplacer la grille de « '+p.nom+' » par '+ideaChords(it)+' ?'))return;
+  S.prog=it.ids.slice();S.durs=it.durs.slice();ideaHide.add(p.id);ideaFor=null;render()}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.idplay!==undefined)ideaPlay(+d.idplay);
+  else if(d.idtake!==undefined)ideaTake(+d.idtake);
+  else if(d.idx){const p=S.parts[S.cur];if(p)ideaHide.add(p.id);renderIdeas()}
+  else if(d.idopen||b.id==='ideasBtn'){ideasOpen=d.idopen?true:!ideasOpen;renderIdeas();if(d.idopen)$('ideasBox').scrollIntoView({behavior:'smooth',block:'start'})}
 });
 
 render();
