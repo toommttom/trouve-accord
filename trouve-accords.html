@@ -67,6 +67,8 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .bar .in{max-width:1280px;margin:0 auto;padding:10px max(4vw,16px) calc(10px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .slots{display:flex;gap:6px;flex:1 1 320px;overflow-x:auto;padding-bottom:2px}
 .slot{flex:none;min-width:64px;min-height:48px;border-radius:10px;border:1px solid var(--line);border-bottom:3px solid var(--c);background:var(--pan);padding:2px 10px;text-align:center;line-height:1.15}
+.slot.rest{border-style:dashed;border-bottom:1px dashed var(--line);opacity:.85}
+.radd{flex:none;min-height:48px;border-radius:10px;border:1px dashed var(--line);background:none;padding:0 10px;font-size:13px;color:var(--mute);font-weight:600}
 .slot b{display:block;font-family:Inter,system-ui,sans-serif;font-size:17px}
 .slot small{font-size:13px;color:var(--mute)}
 .slot.now{background:var(--pan2);border-color:var(--c)}
@@ -570,6 +572,10 @@ function parseChord(txt){
   const f5=iv.includes(7)?7:iv.includes(6)?6:iv.includes(8)?8:7;
   return {root,pcs,req,notes,rn:L+m[2],name:L+m[2]+q,fifth:(root+f5)%12,q:'custom',custom:true};
 }
+const RESTS=[{id:'r0',rest:true,name:'Silence',rn:'',q:'rest',rom:'tout coupé',fn:'libre',pcs:[],notes:[],root:-1,deg:null,sp:true,why:''},
+ {id:'r1',rest:true,name:'Silence (batterie seule)',rn:'',q:'rest',rom:'batterie seule',fn:'libre',pcs:[],notes:[],root:-1,deg:null,sp:true,why:''}];
+const chordOf=id=>{const c=K.all.find(x=>x.id===id);return c&&!c.rest?c:null};
+const progChords=pr=>(pr||[]).map(chordOf).filter(Boolean);
 function build(){
   STR=(TUN[S.tun]||TUN[0]).m;
   const [tn,tp]=TON[S.t],ti=LET.indexOf(tn[0]);useFlat=tn.includes('b')||tn==='F';
@@ -598,7 +604,8 @@ function build(){
     const out=plays.filter(p=>!scale.includes(p)).map(p=>c.pcs.includes(p)?c.notes[c.pcs.indexOf(p)]:(useFlat?FL:SH)[p]);
     return Object.assign(c,{id:'c:'+t,rom:'libre',deg:null,fn:'libre',sp:true,
       why:verdict(plays,c.root,tp,scale,mode,out).html})}).filter(Boolean);
-  return {tn,tp,mode,scale,dia,sp,cu,all:[...dia,...sp,...cu]};
+  const rs=RESTS.map(r=>Object.assign({},r));
+  return {tn,tp,mode,scale,dia,sp,cu,rs,all:[...dia,...sp,...cu,...rs]};
 }
 
 const VC={};
@@ -623,6 +630,7 @@ function heavyV(ch){
   return VC[key]={f:best.f,nm,tab};
 }
 function voice(ch,scale,plan){
+  if(ch.rest)return {f:[-1,-1,-1,-1,-1,-1],nm:ch.name,tab:''};
   if(ch.fixed){const f=ch.fixed,ex=[...new Set(f.map((x,k)=>x<0?null:(STR[k]+x)%12).filter(x=>x!==null&&!(ch.namePcs||ch.pcs).includes(x)))];
     return {f,nm:(ch.disp||ch.name)+(ex.length?'(+'+ex.map(x=>(useFlat?FL:SH)[x]).join(',')+')':''),tab:f.map(x=>x<0?'x':x).join(f.some(x=>x>=10)?'-':'')}}
   if(S.heavy)return heavyV(ch);
@@ -694,7 +702,7 @@ let K=build(),playIdx=-1,activeId=null;
 function fretboard(){
   const minor=K.mode.iv[2]===3,tp=K.tp;
   const pen=(minor?[0,3,5,7,10]:[0,2,4,7,9]).map(v=>(tp+v)%12).filter(p=>K.scale.includes(p));
-  const full=!!S.full,act=K.all.find(c=>c.id===activeId)||K.all.find(c=>c.id===S.prog[0])||K.dia[0];
+  const full=!!S.full,act=chordOf(activeId)||progChords(S.prog)[0]||K.dia[0];
   const W=980,L=58,R=14,T=26,dy=34,N=15,fw=(W-L-R)/N,y=st=>T+(5-st)*dy;
   const nn=pc=>K.dia.find(c=>c.root===pc)?.rn||SH[pc];
   let s='';
@@ -719,16 +727,16 @@ function fretboard(){
   $('lgChord').style.setProperty('--c',col);
   const v=voice(act,K.scale,S.plan);
   $('actT').textContent='Accord actif : '+v.nm;
-  const i=S.prog.indexOf(act.id),nx=i>=0&&S.prog.length>1?K.all.find(c=>c.id===S.prog[(i+1)%S.prog.length]):null;
+  const PC=progChords(S.prog),i=PC.findIndex(c=>c.id===act.id),nx=i>=0&&PC.length>1?PC[(i+1)%PC.length]:null;
   $('actP').innerHTML=`Vise <b>${act.notes.join(' ')}</b> (les notes entourées). La première, ${act.notes[0]}, c'est la plus stable.`+(nx?` Accord suivant : ${nx.name}. Notes en commun : <b>${act.pcs.filter(p=>nx.pcs.includes(p)).map(nn).join(' ')||'aucune'}</b>, tiens-en une pour faire le lien.`:'');
-  const pr=S.prog.map(id=>K.all.find(c=>c.id===id)).filter(Boolean);
+  const pr=progChords(S.prog);
   if(!pr.length){$('pivP').textContent='Ajoute des accords à ta suite pour voir quelles notes marchent sur tous.';return}
   const cnt=K.scale.map(p=>[p,pr.filter(c=>c.pcs.includes(p)).length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,3);
   $('pivP').innerHTML=cnt.map(([p,n])=>`<b>${nn(p)}</b> est dans ${n} accord${n>1?'s':''} sur ${pr.length}`).join(', ')+'. Une note longue tenue sur ces notes-là, c\'est le son planant par excellence.';
 }
 
 function suggestion(c){
-  const last=K.all.find(x=>x.id===S.prog[S.prog.length-1]);
+  const last=progChords(S.prog).pop();
   if(!last)return c.id==='d0'?'<i>Commence ici</i>':'';
   if(last.id===c.id)return '<span style="color:var(--mute)">Dernier de ta suite</span>';
   const com=c.pcs.filter(p=>last.pcs.includes(p)).length;
@@ -751,7 +759,7 @@ function card(c){
 }
 
 function analyse(){
-  const pr=S.prog.map(id=>K.all.find(c=>c.id===id)).filter(Boolean);
+  const pr=progChords(S.prog);
   if(pr.length<2){$('ana').innerHTML='<h3>Analyse de ta suite</h3><span class="empty">Mets au moins 2 accords dans ta suite pour savoir dans quelle gamme improviser.</span>';return}
   const res=[];
   for(let t=0;t<12;t++)for(const m of MODES){
@@ -783,7 +791,8 @@ function render(){
   $('custom').innerHTML=K.cu.length?K.cu.map(card).join(''):'<span class="empty">Aucun accord perso pour l\'instant.</span>';
   $('presets').innerHTML=PRESETS.map((p,i)=>`<button class="pre" data-p="${i}"><b>${p.d.map(id=>K.all.find(c=>c.id===id).name).join(' – ')}</b><span>${p.t} (${p.d.map(id=>K.all.find(c=>c.id===id).rom).join(' ')}) : ${p.x}</span></button>`).join('');
   $('slots').innerHTML=S.prog.length?S.prog.map((id,i)=>{const c=K.all.find(x=>x.id===id),v=voice(c,K.scale,S.plan);
-    return `<button class="slot${i===playIdx?' now':''}" style="--c:${COL[c.fn]}" data-rm="${i}" title="Retirer"><b>${v.nm}</b><small>${c.rom} · ${v.tab}</small></button>`}).join(''):'<span class="empty">Ta suite est vide : clique « + Ajouter » sur un accord.</span>';
+    return `<button class="slot${i===playIdx?' now':''}${c.rest?' rest':''}" style="--c:${COL[c.fn]}" data-rm="${i}" title="Retirer"><b>${c.rest?'Silence':v.nm}</b><small>${c.rest?c.rom:c.rom+' · '+v.tab}</small></button>`}).join(''):'<span class="empty">Ta suite est vide : clique « + Ajouter » sur un accord.</span>';
+  $('slots').insertAdjacentHTML('beforeend','<button class="radd" data-addrest="r0" title="Ajouter un silence : accords, basse et batterie se coupent">+ Silence</button><button class="radd" data-addrest="r1" title="Ajouter un silence des accords et de la basse : la batterie continue">+ Silence batterie</button>');
   $('vClass').setAttribute('aria-pressed',!S.plan&&!S.heavy);$('vPlan').setAttribute('aria-pressed',!!S.plan&&!S.heavy);$('vHeavy').setAttribute('aria-pressed',!!S.heavy);
   $('tempo').value=S.tempo;$('bpm').textContent=S.tempo;
   $('rythme').textContent='Rythme : '+(S.ryt?'croches':'nappe');$('rythme').setAttribute('aria-pressed',S.ryt);
@@ -843,10 +852,10 @@ function tick(){
     const ph=phase,endPh=ph+d;
     for(let b=Math.floor(ph+1e-9);b<endPh-1e-9;b++){
       const from=Math.round(Math.max(0,ph-b)*N),to=Math.round(Math.min(1,endPh-b)*N);
-      drumBar(nextT+(b-ph)*bar,bar,i===0&&b===Math.floor(ph+1e-9)&&from===0,fill&&b+1>=endPh-1e-9,from,to,N);
+      if(!(c&&c.id==='r0'))drumBar(nextT+(b-ph)*bar,bar,i===0&&b===Math.floor(ph+1e-9)&&from===0,fill&&b+1>=endPh-1e-9,from,to,N);
     }
     phase=endPh%1;if(phase>.999||phase<1e-6)phase=0;
-    if(c){
+    if(c&&!c.rest){
       const e=bar/E,k0=Math.round(ph*E);
       bassBar(c,n?K.all.find(x=>x.id===S.prog[(i+1)%n]):null,nextT,span,e,k0);
       if(S.ryt){const ne=Math.max(1,Math.round(span/e));for(let k=0;k<ne;k++)strum(c,nextT+k*e+swE(k0+k,e)+hum(),e*1.6,(k%2?.06:.08)*(S.human?.85+Math.random()*.3:1),.008)}
@@ -854,7 +863,7 @@ function tick(){
       else for(let k=0;k<d;k++)strum(c,nextT+k*bar,bar*1.1);
       const delay=Math.max(0,(nextT-ac.currentTime)*1000);
       setTimeout(()=>{if(timer){playIdx=i;activeId=S.prog[i];render()}},delay);
-    }
+    }else if(c){const delay=Math.max(0,(nextT-ac.currentTime)*1000);setTimeout(()=>{if(timer){playIdx=i;render()}},delay)}
     nextT+=span;step++;
   }
   timer=setTimeout(tick,60);
@@ -962,7 +971,8 @@ function bassNote(m,t,dur,v){
 }
 function bassBar(c,nx,t0,span,e,k0){
   k0=k0||0;
-  if(!S.bass||S.bass==='off'||!c||!BASS.some(b=>b.id===S.bass))return;
+  if(!S.bass||S.bass==='off'||!c||c.rest||!BASS.some(b=>b.id===S.bass))return;
+  if(nx&&nx.rest)nx=null;
   e=e||span/8;
   const r=c.root,low=28+((r-4+12)%12),iv=p=>(p-r+12)%12,ne=Math.max(1,Math.round(span/e));
   const fifth=c.fifth!==undefined?c.fifth:(c.pcs.find(p=>iv(p)===7)??c.pcs[2]??r);
@@ -1123,7 +1133,7 @@ function renderAcc(){
       <label class="tempo">Tours <select class="sel" data-preps="${i}">${[1,2,3,4,6,8].map(r=>`<option${r===(p.reps||2)?' selected':''}>${r}</option>`).join('')}</select></label>
       <label class="tempo">Tempo <input type="number" class="tnum" data-ptempo="${i}" min="40" max="220" inputmode="numeric" value="${i===S.cur?S.tempo:(p.tempo||S.tempo)}" aria-label="Tempo de la partie ${i+1}"></label><button data-ptx="${i}" data-f="0.5" title="Tempo divisé par 2">÷2</button><button data-ptx="${i}" data-f="2" title="Tempo doublé">×2</button>
       <span class="pinf">${pr} · ${nm(DRUMS,p.drum)} · ${nm(SONS,p.son)} · ${nm(BASS,p.bass)}${p.heavy?' · lourde':p.plan?' · planante':''}</span>
-      ${i!==S.cur?`<button data-part="${i}">Éditer</button>`:''}<button data-pup="${i}" aria-label="Monter"${i?'':' disabled'}>↑</button>${S.parts.length>1?`<button data-pdel="${i}">Supprimer</button>`:''}</div>`}).join('');
+      <button data-pplay="${i}" title="Écoute rapide de cette partie">▶ Écouter</button>${i!==S.cur?`<button data-part="${i}">Éditer</button>`:''}<button data-pup="${i}" aria-label="Monter"${i?'':' disabled'}>↑</button>${S.parts.length>1?`<button data-pdel="${i}">Supprimer</button>`:''}</div>`}).join('');
   S.song=S.song.filter(id=>S.parts.some(p=>p.id===id));
   const pn=id=>esc((S.parts.find(p=>p.id===id)||{}).nom||'?'),pl=id=>(S.parts.find(p=>p.id===id)||{}).reps||2;
   $('song').innerHTML=(S.song.length?S.song.map((id,k)=>`<button class="pt" aria-pressed="${!!(timer&&S.chain&&k===songPos)}" data-sdel="${k}" title="Retirer de la structure">${k+1}. ${pn(id)}<small>×${pl(id)} ✕</small></button>`).join(''):'<span class="empty">Structure vide : en mode « Enchaîner », les parties passent une fois chacune dans l\'ordre de la liste.</span>');
@@ -1320,7 +1330,8 @@ function liveRender(){
   $('lvFret').setAttribute('viewBox',vert?'0 0 230 980':'0 0 980 230');
   $('lvFret').innerHTML=vert?'<g transform="translate(230,0) rotate(90)">'+fs.replace(/<text x="([\d.]+)" y="([\d.]+)"/g,(m,x,y)=>`<text x="${x}" y="${y}" transform="rotate(-90 ${x} ${+y-4})"`)+'</g>':fs;
   const n=S.prog.length,act=K.all.find(c=>c.id===activeId)||K.all.find(c=>c.id===S.prog[0]);
-  $('lvNow').textContent=act?voice(act,K.scale,S.plan).nm:'–';
+  const rc=timer&&playIdx>=0?K.all.find(c=>c.id===S.prog[playIdx]):null;
+  $('lvNow').textContent=rc&&rc.rest?rc.name:act?voice(act,K.scale,S.plan).nm:'–';
   const i=playIdx>=0?playIdx:0,nx=n>1?K.all.find(c=>c.id===S.prog[(i+1)%n]):null;
   $('lvNext').textContent=nx?'puis '+voice(nx,K.scale,S.plan).nm:'';
   $('lvParts').innerHTML=S.parts.length>1?S.parts.map((p,j)=>`<button class="pt${nextPart===j?' q':''}" data-part="${j}" aria-pressed="${j===S.cur}">${esc(p.nom)}</button>`).join(''):'';
@@ -1436,8 +1447,9 @@ function tabText(){
   S.parts.forEach(p=>{
     S.plan=!!p.plan;S.heavy=!!p.heavy;
     const items=(p.prog||[]).map((id,i)=>{const c=K.all.find(x=>x.id===id);if(!c)return null;const v=voice(c,K.scale,S.plan);
+      const d=DUR.includes((p.durs||[])[i])?p.durs[i]:1;if(c.rest)return (c.id==='r0'?'Silence':'Silence-batterie')+' ('+DL(d)+')';
       const k=v.nm+'|'+v.tab;if(!(k in idx)){idx[k]=chords.length;chords.push({nm:v.nm,f:v.f,tab:v.tab})}
-      const d=DUR.includes((p.durs||[])[i])?p.durs[i]:1;return v.nm+' ('+DL(d)+')'}).filter(Boolean);
+      return v.nm+' ('+DL(d)+')'}).filter(Boolean);
     parts.push({nom:p.nom,reps:p.reps||2,items,meter:p.meter||'4/4',id:p.id,tempo:p.tempo||S.tempo});
   });
   S.plan=keep.plan;S.heavy=keep.heavy;
@@ -1464,7 +1476,7 @@ function tabText(){
   L.push('');L.push('PARTIES');L.push('');
   const mT=new Set(parts.map(p=>p.tempo)).size>1;
   parts.forEach(p=>{const tg=[p.meter!=='4/4'?p.meter:'',mT?p.tempo+' BPM':''].filter(Boolean).join(' · ');L.push(`${p.nom}${tg?' ['+tg+']':''} : ${p.items.join(' ')||'(vide)'}`)});
-  L.push('');L.push('Entre parenthèses : nombre de mesures par accord.');
+  L.push('');L.push('Entre parenthèses : nombre de mesures par accord. Silence : tout se coupe. Silence-batterie : seule la batterie joue.');
   const order=(S.song&&S.song.length?S.song:S.parts.map(p=>p.id)).map(id=>parts.find(p=>p.id===id)).filter(Boolean);
   if(order.length>1||S.song.length){L.push('');L.push('STRUCTURE');L.push('');L.push(order.map(p=>p.nom+' ×'+p.reps).join(' → '));L.push('(×N : nombre de tours de grille)')}
   return L.join('\n')+'\n';
@@ -1497,8 +1509,9 @@ function sheetHTML(){
   S.parts.forEach(p=>{
     S.plan=!!p.plan;S.heavy=!!p.heavy;
     const items=(p.prog||[]).map((id,i)=>{const c=K.all.find(x=>x.id===id);if(!c)return null;const v=voice(c,K.scale,S.plan);
+      const d=DUR.includes((p.durs||[])[i])?p.durs[i]:1;if(c.rest)return {nm:c.id==='r0'?'Silence':'Silence (batt.)',d};
       const k=v.nm+'|'+v.tab;if(!(k in idx)){idx[k]=chords.length;chords.push({nm:v.nm,f:v.f,tab:v.tab})}
-      const d=DUR.includes((p.durs||[])[i])?p.durs[i]:1;return {nm:v.nm,d}}).filter(Boolean);
+      return {nm:v.nm,d}}).filter(Boolean);
     const ver=p.heavy?'lourde':p.plan?'planante':'';
     parts.push({nom:p.nom,reps:p.reps||2,items,meter:p.meter||'4/4',id:p.id,ver,tempo:p.tempo||S.tempo});
   });
@@ -1558,13 +1571,14 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.del){S.custom=(S.custom||[]).filter(x=>x!==d.del);render()}
   else if(d.go){const [t,m]=d.go.split(',');
-    syncPart();const conv=id=>{const c=K.all.find(x=>x.id===id);if(!c||c.custom)return id;const nm=c.name;S.custom=S.custom||[];if(!S.custom.includes(nm))S.custom.push(nm);return 'c:'+nm};
+    syncPart();const conv=id=>{const c=K.all.find(x=>x.id===id);if(!c||c.custom||c.rest)return id;const nm=c.name;S.custom=S.custom||[];if(!S.custom.includes(nm))S.custom.push(nm);return 'c:'+nm};
     S.parts.forEach(p=>{if(Array.isArray(p.prog))p.prog=p.prog.map(conv)});
     S.prog=(S.parts[S.cur].prog||[]).slice();S.t=TON.findIndex(x=>x[1]===+t);S.m=m;render()}
   else if(d.u){S.tun=+d.u;render()}
   else if(d.t){S.t=+d.t;render()}
   else if(d.m){S.m=d.m;render()}
   else if(d.hear){activeId=d.hear;hear(d.hear);fretboard()}
+  else if(d.addrest){if(S.prog.length<8)S.prog.push(d.addrest);render()}
   else if(d.add){activeId=d.add;if(S.prog.length<8)S.prog.push(d.add);render();hear(d.add)}
   else if(d.rm){S.prog.splice(+d.rm,1);if(!S.prog.length&&timer)stop();else render()}
   else if(d.p){S.prog=PRESETS[+d.p].d.slice();render()}
@@ -1611,16 +1625,18 @@ function arrange(){
     const p=S.parts[pi];if(!p)return;S.plan=!!p.plan;S.heavy=!!p.heavy;if(p.heavy||p.son==='fuzz')fuzz=true;
     const meter=['4/4','3/4','6/8'].includes(p.meter)?p.meter:'4/4',L=meter==='4/4'?16:12,T=Math.max(40,Math.min(220,Math.round(p.tempo||S.tempo||80)));
     const prog=(p.prog||[]).map((id,i)=>({c:K.all.find(x=>x.id===id),d:DUR.includes((p.durs||[])[i])?p.durs[i]:1})).filter(x=>x.c);
-    const G=[],B=[],D=[],crash=new Set();let t=0;
+    const G=[],B=[],D=[],crash=new Set(),mute=[];let t=0;
     for(let r=0;r<(p.reps||2);r++){
       if(t%L===0)crash.add(t/L);
       if(!prog.length){t+=L;continue}
       prog.forEach((x,i)=>{
-        const span=Math.round(x.d*L),v=voice(x.c,K.scale,S.plan),notes=v.f.map((f,k)=>f<0?null:{s:6-k,f,m:STR[k]+f}).filter(Boolean);
+        const span=Math.round(x.d*L);
+        if(x.c.rest){if(x.c.id==='r0')mute.push([t,t+span]);t+=span;return}
+        const v=voice(x.c,K.scale,S.plan),notes=v.f.map((f,k)=>f<0?null:{s:6-k,f,m:STR[k]+f}).filter(Boolean);
         if(p.ryt){for(let k=0;k<span;k+=2)G.push({t:t+k,len:Math.min(2,span-k),notes,text:k?null:v.nm})}
         else if(x.d<1)G.push({t,len:span,notes,text:v.nm});
         else for(let k=0;k<span;k+=L)G.push({t:t+k,len:Math.min(L,span-k),notes,text:k?null:v.nm});
-        bassEv(p.bass,x.c,prog.length>1?prog[(i+1)%prog.length].c:null,t,span,B);
+        {const nx=prog.length>1?prog[(i+1)%prog.length].c:null;bassEv(p.bass,x.c,nx&&!nx.rest?nx:null,t,span,B)}
         t+=span;
       });
     }
@@ -1634,7 +1650,7 @@ function arrange(){
         if(cr)add(0,'c','X');
         if(F)for(const [ins,pat] of Object.entries(F.g))for(let k=F.from;k<L;k++)add(k,ins,pat[k]);
         for(const [ins,pat] of Object.entries(g))for(let k=0;k<L;k++){if(F&&k>=F.from&&ins!=='k')continue;if(ins==='c'&&k===0&&cr)continue;add(k,ins,pat[k])}
-        Object.keys(hits).forEach(k=>D.push({t:b*L+ +k,len:1,notes:hits[k].slice(0,6)}));
+        Object.keys(hits).forEach(k=>{const tt=b*L+ +k;if(!mute.some(([a,z])=>tt>=a&&tt<z))D.push({t:tt,len:1,notes:hits[k].slice(0,6)})});
       }}
     const base=bars.length;
     for(let b=0;b<nb;b++)bars.push({L,num:meter==='4/4'?4:meter==='3/4'?3:6,den:meter==='6/8'?8:4,tempo:T,qt:meter==='6/8'?Math.round(T*1.5):T,
@@ -1765,10 +1781,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-sgp],[data
 
 /* ===== idées de suites pour la partie suivante ===== */
 let ideaFor=null,ideaSnap='',ideasOpen=false;const ideaHide=new Set();
-function ideaSrc(){const P=S.parts,c=S.cur;for(let j=c-1;j>=0;j--)if((P[j].prog||[]).length)return j;for(let j=c+1;j<P.length;j++)if((P[j].prog||[]).length)return j;return -1}
+function ideaSrc(){const P=S.parts,c=S.cur,has=j=>progChords(j===c?S.prog:P[j].prog).length;for(let j=c-1;j>=0;j--)if(has(j))return j;for(let j=c+1;j<P.length;j++)if(has(j))return j;return -1}
 function ideas(){
   const j=ideaSrc();if(j<0)return null;const sp=S.parts[j];
-  const src=(sp.prog||[]).map((id,i)=>({c:K.all.find(x=>x.id===id),d:DUR.includes((sp.durs||[])[i])?sp.durs[i]:1})).filter(x=>x.c);
+  const src=(sp.prog||[]).map((id,i)=>({c:chordOf(id),d:DUR.includes((sp.durs||[])[i])?sp.durs[i]:1})).filter(x=>x.c);
   if(!src.length)return null;
   const D=K.dia,minor=K.mode.iv[2]===3,odd=c=>c&&(c.q==='dim'||c.q==='aug'),four=odd(D[3])?D[1]:D[3],sev=odd(D[6])?D[3]:D[6],spc=id=>K.sp.find(c=>c.id==='e'+id),L=[],n=(c,d=1)=>({c,d});
   const srcKey=src.map(a=>a.c.id).join()+'|'+src.map(a=>a.d).join(),srcIds=new Set(src.map(a=>a.c.id));
@@ -1804,6 +1820,12 @@ function renderIdeas(){
     `<p class="sub" style="margin:0 0 8px">Pistes pour « ${esc(p.nom||'')} », d'après « ${esc(I.src)} ». Écoute, prends celle qui te parle, puis modifie-la comme tu veux.</p><div class="ideas2">`+
     I.list.map((it,i)=>`<div class="idea2"><b>${esc(ideaChords(it))}</b><small>${esc(it.t)} · ${esc(ideaRoms(it))}</small><p>${esc(it.x)}</p><span class="ib"><button data-idplay="${i}">▶ Écouter</button><button data-idtake="${i}">Mettre dans ma grille</button></span></div>`).join('')+'</div>';
 }
+function partPlay(i){const p=S.parts[i];if(!p)return;const cur=i===S.cur,prog=cur?S.prog:(p.prog||[]),durs=cur?S.durs:(p.durs||[]);if(!prog.length)return;
+  const keep={plan:S.plan,heavy:S.heavy,son:S.son};
+  try{audio();ac.resume();if(!cur){S.plan=!!p.plan;S.heavy=!!p.heavy;S.son=p.son||S.son}wet.gain.value=S.plan?.7:.3;let t=ac.currentTime+.05;
+    prog.forEach((id,k)=>{const c=K.all.find(x=>x.id===id),d=Math.min(DUR.includes(durs[k])?durs[k]:1,2)*.8;if(c&&!c.rest)strum(c,t,d+.5);t+=d})}catch(e){}
+  finally{Object.assign(S,keep);if(wet)wet.gain.value=S.plan?.7:.3}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pplay]');if(b)partPlay(+b.dataset.pplay)});
 function ideaPlay(ix){const I=ideas(),it=I&&I.list[ix];if(!it)return;
   try{audio();ac.resume();wet.gain.value=S.plan?.7:.3;let t=ac.currentTime+.05;it.ids.forEach((id,k)=>{const c=K.all.find(x=>x.id===id),d=Math.min(it.durs[k],2)*.8;strum(c,t,d+.5);t+=d})}catch(e){}}
 function ideaTake(ix){const I=ideas(),it=I&&I.list[ix],p=S.parts[S.cur];if(!it||!p)return;

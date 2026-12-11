@@ -30,6 +30,7 @@ L'appli suit l'ordre de création d'un morceau, en 10 étapes.
 - Bouton « Idée au hasard » pour générer une grille.
 
 ### 3. Mesure et durée des accords
+- **Silences** : « + Silence » (tout se coupe) et « + Silence batterie » (seule la batterie joue), à la fin de la grille dans la barre du bas. Leur durée se règle comme un accord (½, 1, 2 ou 4 mesures).
 - Mesures **4/4**, **3/4** (valse) et **6/8** (balancé), réglables par partie.
 - Chaque accord peut durer **½, 1, 2 ou 4 mesures**.
 
@@ -48,6 +49,7 @@ L'appli suit l'ordre de création d'un morceau, en 10 étapes.
 ### 7. Parties du morceau
 - Plusieurs parties (couplet, refrain, pont, explosion…), chacune avec **sa grille, sa mesure, son tempo, sa batterie, sa basse, son son et sa version**.
 - **Idées de suites** : quand tu ajoutes une partie (ou que sa grille est vide), la barre du bas propose 5 pistes d'après la partie d'avant (même famille avec un autre départ, éclaircir, assombrir, ouvrir avec moins d'accords, couleur empruntée). ▶ pour écouter, « Prendre » pour la mettre dans ta grille. Le bouton « Idées de suites » de la section Parties les montre avec leurs explications.
+- **Écoute rapide** : bouton ▶ Écouter sur chaque partie (section Parties) pour réentendre sa grille en accéléré, avec son son.
 - **Tempo par partie** : un pont plus lent, une explosion plus rapide… Boutons ÷2 et ×2 pour passer en demi-tempo ou en tempo doublé (astuce : en tempo doublé, double aussi la durée des accords pour garder le même rythme d'accords).
 - Pendant la lecture, cliquer sur une partie la met en attente : elle démarre à la fin du tour de grille.
 - Mode **« Enchaîner »** : les parties s'enchaînent toutes seules, chacune jouée le nombre de tours choisi. Tu as les deux mains sur la guitare.
